@@ -450,11 +450,40 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="8" ClipToBounds="True">
-                        <Rectangle x:Name="PART_Indicator"
-                                   Fill="{TemplateBinding Foreground}"
-                                   HorizontalAlignment="Left"
-                                   RadiusX="8" RadiusY="8" />
+                        <Grid>
+                            <Rectangle x:Name="PART_Indicator"
+                                       Fill="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Left"
+                                       RadiusX="8" RadiusY="8" />
+                            <!-- Indeterminate mode: a segment sweeping across the track. -->
+                            <Rectangle x:Name="Sweep" Width="120" Visibility="Collapsed"
+                                       Fill="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Left"
+                                       RadiusX="8" RadiusY="8">
+                                <Rectangle.RenderTransform>
+                                    <TranslateTransform X="-120" />
+                                </Rectangle.RenderTransform>
+                            </Rectangle>
+                        </Grid>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Sweep" Property="Visibility" Value="Visible" />
+                            <Trigger.EnterActions>
+                                <BeginStoryboard x:Name="SweepStoryboard">
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetName="Sweep"
+                                                         Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                         From="-120" To="420" Duration="0:0:1.4" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <StopStoryboard BeginStoryboardName="SweepStoryboard" />
+                            </Trigger.ExitActions>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
