@@ -1,0 +1,162 @@
+<!--
+  MCP console – pure View. All state and behaviour live in McpConsoleViewModel (DataContext);
+  code-behind only assigns the DataContext. Every colour comes from Themes/CompanyColors.xaml.
+-->
+<Window x:Class="MCP.Views.McpConsoleWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:MCP.Views.Converters"
+        Title="MCP for Revit"
+        Width="980" Height="640" MinWidth="720" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Brush.Surface}"
+        FontFamily="Segoe UI" FontSize="12.5">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/MCP;component/Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:BoolToBrushConverter x:Key="RunningBrush" TrueBrush="{StaticResource Brush.Secondary}" FalseBrush="{StaticResource Brush.Neutral}" />
+            <conv:BoolToBrushConverter x:Key="ResultBrush" TrueBrush="{StaticResource Brush.Primary}" FalseBrush="{StaticResource Brush.Neutral}" />
+            <conv:BoolToGlyphConverter x:Key="Glyph" />
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- ── Header band (Primary) ─────────────────────────────────── -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Brush.Primary}" Padding="16,12">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Vertical">
+                    <TextBlock Text="MCP for Revit" Style="{StaticResource Text.Heading}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <Ellipse Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
+                                 Fill="{Binding IsRunning, Converter={StaticResource RunningBrush}}" />
+                        <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource Brush.Secondary}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Endpoint}" Foreground="{DynamicResource Brush.Secondary}"
+                               VerticalAlignment="Center" Margin="0,0,8,0" FontFamily="Consolas" />
+                    <Button Content="Copy" Style="{StaticResource Button.Secondary}" Command="{Binding CopyEndpointCommand}" />
+                    <Button Content="Start" Style="{StaticResource Button.Secondary}" Command="{Binding StartCommand}" />
+                    <Button Content="Stop" Style="{StaticResource Button.Secondary}" Command="{Binding StopCommand}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ── Footer (Secondary) ────────────────────────────────────── -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Brush.Secondary}"
+                BorderBrush="{DynamicResource Brush.Neutral}" BorderThickness="0,1,0,0" Padding="12,4">
+            <TextBlock>
+                <Run Text="{Binding Catalog.Count, Mode=OneWay}" />
+                <Run Text="commands registered · queue:" />
+                <Run Text="{Binding PendingCount, Mode=OneWay}" />
+            </TextBlock>
+        </Border>
+
+        <TabControl Margin="10">
+            <!-- ── Activity ───────────────────────────────────────── -->
+            <TabItem Header="Activity">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Clear" Style="{StaticResource Button.Secondary}" Command="{Binding ClearLogCommand}" Margin="0" />
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding LogItems}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="" Width="32">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock HorizontalAlignment="Center" FontWeight="Bold"
+                                                   Text="{Binding Success, Converter={StaticResource Glyph}}"
+                                                   Foreground="{Binding Success, Converter={StaticResource ResultBrush}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="80" />
+                            <DataGridTextColumn Header="Command" Binding="{Binding Method}" Width="200" />
+                            <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="80" />
+                            <DataGridTextColumn Header="Duration" Binding="{Binding Duration}" Width="90" />
+                            <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ── Commands catalog ───────────────────────────────── -->
+            <TabItem Header="Commands">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0">
+                        <TextBox DockPanel.Dock="Top" Margin="0,0,0,6"
+                                 Text="{Binding Catalog.Search, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Search commands" />
+                        <ListBox ItemsSource="{Binding Catalog.View}" SelectedItem="{Binding Catalog.Selected}"
+                                 DisplayMemberPath="Name">
+                            <ListBox.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource Brush.Primary}" Padding="6,3">
+                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Brush.Surface}" FontWeight="SemiBold" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListBox.GroupStyle>
+                        </ListBox>
+                    </DockPanel>
+
+                    <DockPanel Grid.Column="2" DataContext="{Binding Catalog.Selected}">
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Text.Muted}" Margin="0,2,0,8">
+                            <Run Text="{Binding Category, Mode=OneWay}" />
+                            <Run Text="·" />
+                            <Run Text="{Binding ModifiesModel, Mode=OneWay, StringFormat='Modifies model: {0}'}" />
+                        </TextBlock>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Description}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Use in Run tab"
+                                Command="{Binding DataContext.UseExampleCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        <TextBlock DockPanel.Dock="Top" Text="Example params" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource TextBox.Code}" IsReadOnly="True" Text="{Binding ExampleParams, Mode=OneWay}" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ── Run ────────────────────────────────────────────── -->
+            <TabItem Header="Run">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                        <TextBlock Text="Command" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
+                        <Button DockPanel.Dock="Right" Content="Execute" Command="{Binding RunCommand}" />
+                        <TextBox Text="{Binding RunMethod, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" />
+                    </DockPanel>
+
+                    <TextBox Grid.Row="1" Style="{StaticResource TextBox.Code}"
+                             Text="{Binding RunParams, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <TextBlock Grid.Row="2" Text="Result" FontWeight="SemiBold" Margin="0,8,0,4" />
+
+                    <TextBox Grid.Row="3" Style="{StaticResource TextBox.Code}" IsReadOnly="True"
+                             Text="{Binding RunResult, Mode=OneWay}"
+                             BorderBrush="{Binding RunSucceeded, Converter={StaticResource ResultBrush}}" />
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Shared build settings for every project in the solution.
+    Version / company metadata lives here so that all Revit-year builds of the
+    add-in carry identical assembly information.
+  -->
+  <PropertyGroup>
+    <Product>MCP for Revit</Product>
+    <Company>ATA</Company>
+    <Copyright>Copyright © ATA</Copyright>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,117 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ════════════════════════════════════════════════════════════════════════════
+    MCP for Revit – multi-version project
+    ────────────────────────────────────────────────────────────────────────────
+    One project, one code base, one build configuration per Revit year:
+
+        Debug.R22  / Release.R22   → Revit 2022  → .NET Framework 4.8
+        Debug.R23  / Release.R23   → Revit 2023  → .NET Framework 4.8
+        Debug.R24  / Release.R24   → Revit 2024  → .NET Framework 4.8
+        Debug.R25  / Release.R25   → Revit 2025  → .NET 8 (net8.0-windows)
+        Debug.R26  / Release.R26   → Revit 2026  → .NET 8 (net8.0-windows)
+
+    Build one year:   dotnet build -c Release.R24
+    The selected configuration drives:
+      * $(RevitVersion)         – picks the matching Revit API reference package
+      * $(TargetFramework)      – net48 for 2022–2024, net8.0-windows for 2025+
+      * $(DefineConstants)      – REVIT20XX plus REVIT20XX_OR_GREATER symbols used
+                                  by '#if' blocks (see Compat/RevitCompat.cs)
+
+    Adding a future Revit year = add "Debug.R27;Release.R27" to <Configurations>
+    and one property group below.
+    ════════════════════════════════════════════════════════════════════════════
+  -->
+
+  <PropertyGroup>
+    <Configurations>Debug.R22;Debug.R23;Debug.R24;Debug.R25;Debug.R26;Release.R22;Release.R23;Release.R24;Release.R25;Release.R26</Configurations>
+    <AssemblyName>MCP</AssemblyName>
+    <RootNamespace>MCP</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <UseWPF>true</UseWPF>
+    <!-- Lets the project build on non-Windows CI agents (reference assemblies only). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Missing XML comments are not errors; documentation is best-effort on public API. -->
+    <NoWarn>$(NoWarn);CS1591;CS1573;NU1603;NU1701</NoWarn>
+    <!-- Revit 2022–2024 (.NET Framework) sometimes resolves CA dependencies of System.Text.Json oddly. -->
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+  </PropertyGroup>
+
+  <!-- ── Revit year selection ─────────────────────────────────────────────── -->
+  <PropertyGroup Condition="$(Configuration.EndsWith('.R22'))">
+    <RevitVersion>2022</RevitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration.EndsWith('.R23'))">
+    <RevitVersion>2023</RevitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration.EndsWith('.R24'))">
+    <RevitVersion>2024</RevitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration.EndsWith('.R25'))">
+    <RevitVersion>2025</RevitVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration.EndsWith('.R26'))">
+    <RevitVersion>2026</RevitVersion>
+  </PropertyGroup>
+  <!-- Plain "Debug"/"Release" (e.g. IDE default) falls back to the newest supported year. -->
+  <PropertyGroup Condition="'$(RevitVersion)' == ''">
+    <RevitVersion>2026</RevitVersion>
+  </PropertyGroup>
+
+  <!-- ── Runtime selection: Revit 2025 moved from .NET Framework to .NET 8 ── -->
+  <PropertyGroup Condition="$(RevitVersion) &lt; 2025">
+    <TargetFramework>net48</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RevitVersion) &gt;= 2025">
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Copies NuGet dependencies next to MCP.dll and creates a .deps.json for Revit's AssemblyLoadContext. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <SelfContained>false</SelfContained>
+    <!-- Revit reference packages target System.Drawing 4.0 / VB 10.0; the conflict with .NET 8 facades is benign. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+  </PropertyGroup>
+
+  <!-- ── Conditional compilation symbols ──────────────────────────────────── -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);REVIT$(RevitVersion)</DefineConstants>
+    <DefineConstants Condition="$(RevitVersion) &gt;= 2023">$(DefineConstants);REVIT2023_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(RevitVersion) &gt;= 2024">$(DefineConstants);REVIT2024_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(RevitVersion) &gt;= 2025">$(DefineConstants);REVIT2025_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(RevitVersion) &gt;= 2026">$(DefineConstants);REVIT2026_OR_GREATER</DefineConstants>
+  </PropertyGroup>
+
+  <!-- ── Debug / Release flavour ──────────────────────────────────────────── -->
+  <PropertyGroup Condition="$(Configuration.StartsWith('Debug'))">
+    <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration.StartsWith('Release'))">
+    <DefineConstants>$(DefineConstants);TRACE</DefineConstants>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <!-- ── References ───────────────────────────────────────────────────────── -->
+  <ItemGroup>
+    <!--
+      Revit API reference assemblies (compile-time only). Revit supplies the real
+      RevitAPI.dll / RevitAPIUI.dll at runtime, so nothing is copied to the output.
+    -->
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitVersion).*" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- System.Text.Json is in-box on .NET 8; on .NET Framework it ships as a package. -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+</Project>
