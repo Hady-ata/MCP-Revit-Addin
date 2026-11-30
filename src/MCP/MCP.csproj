@@ -76,16 +76,18 @@
   </PropertyGroup>
 
   <!-- ── Debugging ───────────────────────────────────────────────────────────
-       Visual Studio picks the debug engine from the TargetFramework of the active configuration:
-       net48 → .NET Framework debugger (Revit 2022–2024), net8.0-windows → CoreCLR debugger (Revit 2025+).
-       ActiveDebugProfile ties each configuration to the matching profile in Properties/launchSettings.json,
-       so selecting Debug.R25 always launches Revit 2025 with the CoreCLR debugger.
+       Visual Studio picks the debug engine from the TargetFramework of the ACTIVE configuration:
+         Debug.R22–R24 → net48          → Managed (.NET Framework) debugger
+         Debug.R25–R26 → net8.0-windows → Managed (CoreCLR) debugger
+       Properties/launchSettings.json has ONE profile ("Revit") whose executablePath is
+       $(RevitExecutable), resolved below from the same configuration. The Revit year launched and
+       the debugger used can therefore never disagree, whatever profile VS has remembered.
+       Override RevitInstallDir (e.g. in Directory.Build.props) if Revit is not in Program Files.
   -->
   <PropertyGroup>
-    <ActiveDebugProfile>Revit $(RevitVersion)</ActiveDebugProfile>
-    <StartAction>Program</StartAction>
-    <StartProgram>$(ProgramW6432)\Autodesk\Revit $(RevitVersion)\Revit.exe</StartProgram>
-    <StartArguments>/language ENG</StartArguments>
+    <RevitInstallDir Condition="'$(RevitInstallDir)' == ''">C:\Program Files\Autodesk\Revit $(RevitVersion)</RevitInstallDir>
+    <RevitExecutable>$(RevitInstallDir)\Revit.exe</RevitExecutable>
+    <ActiveDebugProfile>Revit</ActiveDebugProfile>
   </PropertyGroup>
 
   <!-- ── Conditional compilation symbols ──────────────────────────────────── -->
