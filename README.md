@@ -168,7 +168,7 @@ The console (**MCP → Console**) is a modeless WPF window built with MVVM. It h
 * **Commands**: the command catalog with example params.
 * **Run**: execute any command through the same queue that remote clients use.
 
-All colours come from `Themes/CompanyColors.xaml`:
+All colours and styles come from `Themes/ATAResourceDictionary.xaml`. Core palette:
 
 | Role | Colour |
 |---|---|

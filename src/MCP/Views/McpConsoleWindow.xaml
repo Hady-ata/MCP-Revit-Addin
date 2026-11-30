@@ -1,6 +1,6 @@
 <!--
   MCP console – pure View. All state and behaviour live in McpConsoleViewModel (DataContext);
-  code-behind only assigns the DataContext. Every colour comes from Themes/CompanyColors.xaml.
+  code-behind only assigns the DataContext. Every colour comes from Themes/ATAResourceDictionary.xaml.
 -->
 <Window x:Class="MCP.Views.McpConsoleWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,7 +16,7 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/MCP;component/Themes/Controls.xaml" />
+                <ResourceDictionary Source="/MCP;component/Themes/ATAResourceDictionary.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <conv:BoolToBrushConverter x:Key="RunningBrush" TrueBrush="{StaticResource Brush.Secondary}" FalseBrush="{StaticResource Brush.Neutral}" />
