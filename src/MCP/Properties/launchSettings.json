@@ -4,6 +4,14 @@
       "commandName": "Executable",
       "executablePath": "C:\\Program Files\\Autodesk\\Revit 2025\\Revit.exe",
       "commandLineArgs": "/language ENG"
+    },
+    "Revit (attach at startup)": {
+      "commandName": "Executable",
+      "executablePath": "$(RevitExecutable)",
+      "commandLineArgs": "/language ENG",
+      "environmentVariables": {
+        "MCP_ATTACH_DEBUGGER": "1"
+      }
     }
   }
 }

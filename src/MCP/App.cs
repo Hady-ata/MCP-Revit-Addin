@@ -34,6 +34,9 @@ namespace MCP
     {
         public Result OnStartup(UIControlledApplication application)
         {
+            // Debug builds only: optional "attach a debugger now" hook (see Core/DebugAttach.cs).
+            DebugAttach.AttachIfRequested();
+
             try
             {
                 Logger.Info($"MCP starting – built for Revit {RevitCompat.CompiledForRevit}, running in Revit " +
