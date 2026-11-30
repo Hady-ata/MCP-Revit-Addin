@@ -109,6 +109,20 @@ This error means Revit 2025 or 2026 was started while a net48 configuration was 
 5. To attach to a running Revit instead, use **Debug › Attach to Process › Revit.exe** with code type
    **Managed (.NET Core, .NET 5+)** for 2025+, or **Managed (.NET Framework 4.x)** for 2022–2024.
 
+### If F5 still reports the CoreCLR / Desktop CLR error: attach at startup
+
+This method does not rely on Visual Studio choosing the debugger in advance:
+
+1. Select the `Debug.R2X` configuration for your Revit year and the launch profile **Revit (attach at startup)**.
+2. Press **Ctrl+F5** (Start Without Debugging). Revit starts with `MCP_ATTACH_DEBUGGER=1`.
+3. While Revit loads the add-in, `App.OnStartup` calls `Debugger.Launch()`. In the *Choose Just-In-Time Debugger*
+   dialog, pick the Visual Studio instance that has `MCP.sln` open.
+4. Visual Studio detects the runtime Revit loaded (CoreCLR for 2025+) and attaches with the correct engine.
+   Breakpoints, including those in `OnStartup`, are then hit.
+
+You can also set `MCP_ATTACH_DEBUGGER=1` as a user environment variable and start Revit from the Start menu.
+The hook exists only in Debug builds.
+
 ## Settings
 
 `%AppData%\MCP\settings.json` is created on first run:
