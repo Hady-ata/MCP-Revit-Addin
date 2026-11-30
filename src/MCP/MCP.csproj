@@ -137,4 +137,39 @@
     <Reference Include="System.Net.Http" />
   </ItemGroup>
 
+  <!-- ── Revit registration ─────────────────────────────────────────────────
+       Revit only loads add-ins listed in a .addin manifest inside
+       %AppData%\Autodesk\Revit\Addins\<year>\. After every build on Windows this target writes
+       MCP.addin there, pointing at the DLL just built (bin\<Configuration>\MCP.dll), so F5 / a
+       restart of Revit picks up the latest build. The same manifest is also written next to the
+       DLL for manual deployment.
+       Disable with:  dotnet build -p:RegisterAddin=false
+  -->
+  <PropertyGroup>
+    <RegisterAddin Condition="'$(RegisterAddin)' == ''">true</RegisterAddin>
+    <AddinClientId>a67af9ef-3428-4011-8b03-e3181a27e62f</AddinClientId>
+    <RevitAddinsFolder>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)</RevitAddinsFolder>
+  </PropertyGroup>
+
+  <Target Name="WriteRevitAddinManifest" AfterTargets="Build"
+          Condition="'$(OS)' == 'Windows_NT' And '$(RegisterAddin)' == 'true' And '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_AddinLine Include="&lt;%3Fxml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;%3F&gt;" />
+      <_AddinLine Include="&lt;RevitAddIns&gt;" />
+      <_AddinLine Include="  &lt;AddIn Type=&quot;Application&quot;&gt;" />
+      <_AddinLine Include="    &lt;Name&gt;MCP&lt;/Name&gt;" />
+      <_AddinLine Include="    &lt;Assembly&gt;$(TargetPath)&lt;/Assembly&gt;" />
+      <_AddinLine Include="    &lt;FullClassName&gt;MCP.App&lt;/FullClassName&gt;" />
+      <_AddinLine Include="    &lt;ClientId&gt;$(AddinClientId)&lt;/ClientId&gt;" />
+      <_AddinLine Include="    &lt;VendorId&gt;ATA&lt;/VendorId&gt;" />
+      <_AddinLine Include="    &lt;VendorDescription&gt;ATA BIM Unit&lt;/VendorDescription&gt;" />
+      <_AddinLine Include="  &lt;/AddIn&gt;" />
+      <_AddinLine Include="&lt;/RevitAddIns&gt;" />
+    </ItemGroup>
+    <MakeDir Directories="$(RevitAddinsFolder)" />
+    <WriteLinesToFile File="$(RevitAddinsFolder)\MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(TargetDir)MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Message Importance="high" Text="MCP registered for Revit $(RevitVersion): $(RevitAddinsFolder)\MCP.addin → $(TargetPath)" />
+  </Target>
+
 </Project>

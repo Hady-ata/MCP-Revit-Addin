@@ -75,53 +75,13 @@ Then adjust `Compat/RevitCompat.cs` if the API changed.
 
 ### Deployment
 
-Copy the whole output folder for the matching year (it includes `System.Text.Json` and its dependencies for
-net48) and register `MCP.App` with a standard application `.addin` manifest. The manifest is not part of this
-repository.
+Revit only loads add-ins listed in a `.addin` manifest in `%AppData%\Autodesk\Revit\Addins\<year>\`.
+Every build on Windows writes `MCP.addin` there. The manifest points at the DLL just built
+(`src\MCP\bin\<Configuration>\MCP.dll`), so restarting Revit (or pressing F5) loads the latest build.
+A copy of the manifest is also written next to the DLL. Pass `-p:RegisterAddin=false` to skip registration.
 
-## Debugging (Visual Studio)
-
-Visual Studio chooses the debugger from the target framework of the **active configuration**:
-
-| Configuration | Runtime | Debugger | Revit started by F5 |
-|---|---|---|---|
-| `Debug.R22` – `Debug.R24` | .NET Framework 4.8 | Managed (.NET Framework) | Revit 2022 – 2024 |
-| `Debug.R25` – `Debug.R26` | .NET 8 (CoreCLR) | Managed (CoreCLR) | Revit 2025 – 2026 |
-
-`Properties/launchSettings.json` has a single profile, **Revit**. Its executable is `$(RevitExecutable)`, which
-`MCP.csproj` builds from the same configuration. The Revit year that starts and the debugger that attaches
-therefore always come from the configuration dropdown.
-
-If Revit is installed somewhere else, set `RevitInstallDir` in a `Directory.Build.props` or a
-`MCP.csproj.user` file, for example `D:\Autodesk\Revit 2025`.
-
-> *"The debugger was configured to use the Desktop CLR (.NET Framework) Managed debugger, but the target process
-> loaded the CoreCLR (.NET Core) runtime"*
-
-This error means Revit 2025 or 2026 was started while a net48 configuration was active. To fix it:
-
-1. Close Visual Studio. Delete `src\MCP\MCP.csproj.user` and the `.vs` folder, because they can keep an old
-   launch profile. Reopen `MCP.sln`.
-2. In the configuration dropdown, select `Debug.R25` (or `Debug.R26`). It must not be `Debug.R22`–`R24`.
-3. The profile beside the Start button should show **Revit**.
-4. The `.addin` manifest for that Revit year must point to the same build, for example
-   `src\MCP\bin\Debug.R25\MCP.dll`.
-5. To attach to a running Revit instead, use **Debug › Attach to Process › Revit.exe** with code type
-   **Managed (.NET Core, .NET 5+)** for 2025+, or **Managed (.NET Framework 4.x)** for 2022–2024.
-
-### If F5 still reports the CoreCLR / Desktop CLR error: attach at startup
-
-This method does not rely on Visual Studio choosing the debugger in advance:
-
-1. Select the `Debug.R2X` configuration for your Revit year and the launch profile **Revit (attach at startup)**.
-2. Press **Ctrl+F5** (Start Without Debugging). Revit starts with `MCP_ATTACH_DEBUGGER=1`.
-3. While Revit loads the add-in, `App.OnStartup` calls `Debugger.Launch()`. In the *Choose Just-In-Time Debugger*
-   dialog, pick the Visual Studio instance that has `MCP.sln` open.
-4. Visual Studio detects the runtime Revit loaded (CoreCLR for 2025+) and attaches with the correct engine.
-   Breakpoints, including those in `OnStartup`, are then hit.
-
-You can also set `MCP_ATTACH_DEBUGGER=1` as a user environment variable and start Revit from the Start menu.
-The hook exists only in Debug builds.
+To deploy elsewhere, copy the whole output folder for the matching year. Then put the generated `MCP.addin` in
+that year's `Addins` folder and edit its `<Assembly>` path.
 
 ## Settings
 
