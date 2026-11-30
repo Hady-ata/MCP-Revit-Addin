@@ -75,6 +75,19 @@
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
   </PropertyGroup>
 
+  <!-- ── Debugging ───────────────────────────────────────────────────────────
+       Visual Studio picks the debug engine from the TargetFramework of the active configuration:
+       net48 → .NET Framework debugger (Revit 2022–2024), net8.0-windows → CoreCLR debugger (Revit 2025+).
+       ActiveDebugProfile ties each configuration to the matching profile in Properties/launchSettings.json,
+       so selecting Debug.R25 always launches Revit 2025 with the CoreCLR debugger.
+  -->
+  <PropertyGroup>
+    <ActiveDebugProfile>Revit $(RevitVersion)</ActiveDebugProfile>
+    <StartAction>Program</StartAction>
+    <StartProgram>$(ProgramW6432)\Autodesk\Revit $(RevitVersion)\Revit.exe</StartProgram>
+    <StartArguments>/language ENG</StartArguments>
+  </PropertyGroup>
+
   <!-- ── Conditional compilation symbols ──────────────────────────────────── -->
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);REVIT$(RevitVersion)</DefineConstants>

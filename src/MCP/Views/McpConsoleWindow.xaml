@@ -47,8 +47,7 @@
 
                 <!--  Title  -->
                 <TextBlock Text="ATA MCP for Revit"
-                           FontSize="25
-                           " FontWeight="SemiBold" Foreground="{StaticResource LightBrush}"
+                           FontSize="25" FontWeight="SemiBold" Foreground="{StaticResource LightBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0" />
             </DockPanel>
         </Border>
