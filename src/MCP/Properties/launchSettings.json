@@ -2,7 +2,7 @@
   "profiles": {
     "Revit": {
       "commandName": "Executable",
-      "executablePath": "C:\\Program Files\\Autodesk\\Revit 2025\\Revit.exe",
+      "executablePath": "$(RevitExecutable)",
       "commandLineArgs": "/language ENG"
     },
     "Revit (attach at startup)": {
