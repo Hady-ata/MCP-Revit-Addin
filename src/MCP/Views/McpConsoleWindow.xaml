@@ -9,14 +9,17 @@
         Title="MCP for Revit"
         Width="980" Height="640" MinWidth="720" MinHeight="460"
         WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
         ShowInTaskbar="False"
+        AllowsTransparency="True" 
+        ResizeMode="CanResize"
         Background="{DynamicResource Brush.Surface}"
         FontFamily="Segoe UI" FontSize="12.5">
 
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/MCP;component/Themes/Controls.xaml" />
+                <ResourceDictionary Source="/MCP;component/Resources/ATAResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <conv:BoolToBrushConverter x:Key="RunningBrush" TrueBrush="{StaticResource Brush.Secondary}" FalseBrush="{StaticResource Brush.Neutral}" />
@@ -27,8 +30,14 @@
 
     <DockPanel>
         <!-- ── Header band (Primary) ─────────────────────────────────── -->
+        
         <Border DockPanel.Dock="Top" Background="{DynamicResource Brush.Primary}" Padding="16,12">
             <DockPanel LastChildFill="False">
+                <Image DockPanel.Dock="Left"
+                        Source="{StaticResource ATALogoFull}"
+                        Width="116" 
+                        Height="40" 
+                        Margin="15 5 0 5"/>
                 <StackPanel DockPanel.Dock="Left" Orientation="Vertical">
                     <TextBlock Text="MCP for Revit" Style="{StaticResource Text.Heading}" />
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
