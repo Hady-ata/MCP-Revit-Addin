@@ -39,7 +39,7 @@ One code base builds for **Revit 2022–2024 (.NET Framework 4.8)** and **Revit 
 | `Commands/` | Command handlers grouped as Query, Parameters, Create, Modify, Views, Batch and Export. |
 | `Utilities/` | Shared JSON→geometry parsing, units, element/type/level resolution, parameter read/write, element serialisation, filtering. |
 | `Compat/` | All Revit-version `#if` differences (`ElementId.Value` vs `IntegerValue`, etc.) and JSON options. |
-| `Mvvm/`, `Services/`, `ViewModels/`, `Views/`, `Themes/` | MVVM console UI. ViewModels depend only on service interfaces (no Revit API). |
+| `Mvvm/`, `Services/`, `ViewModels/`, `Views/`, `Resources/` | MVVM console UI. ViewModels depend only on service interfaces (no Revit API). All UI resources are in `Resources/ATAResourceDictionary.xaml`. |
 | `Ribbon/` | "MCP" ribbon tab: **Console** and **Start / Stop**. |
 
 ### Threading and transaction rules
@@ -162,20 +162,28 @@ No registration is needed. `CommandRegistry` finds every `ICommandHandler` at st
 
 ## UI and theme
 
-The console (**MCP → Console**) is a modeless WPF window built with MVVM. It has three tabs:
+The console (**MCP → Console**) is a borderless, modeless WPF window built with MVVM. Its layout follows the
+other ATA tool windows:
 
-* **Activity**: a live request log.
-* **Commands**: the command catalog with example params.
-* **Run**: execute any command through the same queue that remote clients use.
+* A dark header with the ATA logo, a centred title and minimise/close buttons. Drag the header to move the window.
+* A dark info band with the endpoint status and the **Copy**, **Start** and **Stop** buttons.
+* A white content card with three tabs:
+  * **Activity**: a live request log.
+  * **Commands**: the command catalog with example params.
+  * **Run**: execute any command through the same queue that remote clients use.
+* A light footer with the actions (**Execute**, **Clear Log**, **Close**) and the queue status.
+* A busy overlay while a request waits for Revit.
 
-All colours come from `Themes/CompanyColors.xaml`:
+All UI resources are in one file, `src/MCP/Resources/ATAResourceDictionary.xaml`: palette, logo image,
+converters and every control style. Windows only merge that dictionary. Images used by the UI must be listed
+as `<Resource>` items in `MCP.csproj`.
 
-| Role | Colour |
-|---|---|
-| Primary (header, buttons, selected tab) | `#233744` |
-| Secondary (panels, hover, selection) | `#C5CFD6` |
-| Neutral (borders, disabled, muted text) | `#A7A9AB` |
-| Surface (window background) | `#D1D3D4` |
+| Key | Colour | Use |
+|---|---|---|
+| `DarkBrush` / `primaryDark` | `#2B3744` | header, info band, primary buttons, grid headers |
+| `LightBrush` / `accentBlue` | `#C5CFD6` | footer, text on dark, unselected tabs |
+| `GrayBrush` / `secondaryDark` | `#A7A9AB` | borders, secondary buttons, selection, muted text |
+| `LightGrayBrush` / `lightGray` | `#D1D3D4` | window background |
 
 ## Notes and limits
 

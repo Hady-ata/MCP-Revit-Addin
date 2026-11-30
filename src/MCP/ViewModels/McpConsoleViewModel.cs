@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using MCP.Compat;
+using MCP.Core;
 using MCP.Mvvm;
 using MCP.Services;
 
@@ -39,6 +40,7 @@ namespace MCP.ViewModels
         private string _runParams = "{}";
         private string _runResult;
         private bool _runSucceeded;
+        private bool _isBusy;
 
         public McpConsoleViewModel(IMcpServerService server, IRequestLogService log, ICommandCatalogService catalog)
         {
@@ -55,6 +57,7 @@ namespace MCP.ViewModels
             UseExampleCommand = new RelayCommand(UseSelectedExample, () => Catalog.Selected != null);
             RunCommand = new AsyncRelayCommand(RunAsync, () => !string.IsNullOrWhiteSpace(RunMethod));
             CopyEndpointCommand = new RelayCommand(() => System.Windows.Clipboard.SetText(Endpoint ?? string.Empty));
+            RequestCloseCommand = new RelayCommand(() => CloseRequested?.Invoke(this, EventArgs.Empty));
 
             _server.StatusChanged += OnServerStatusChanged;
             _log.EntryAdded += OnEntryAdded;
@@ -71,6 +74,14 @@ namespace MCP.ViewModels
         public ICommand StartCommand { get; }
         public ICommand StopCommand { get; }
         public ICommand CopyEndpointCommand { get; }
+
+        /// <summary>Asks the View to close (the View subscribes to <see cref="CloseRequested"/>).</summary>
+        public ICommand RequestCloseCommand { get; }
+
+        public event EventHandler CloseRequested;
+
+        /// <summary>True while a Run request waits for Revit; drives the busy overlay.</summary>
+        public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
 
         // ───────────────────────────── activity ─────────────────────────────
 
@@ -101,7 +112,16 @@ namespace MCP.ViewModels
         private async Task RunAsync()
         {
             RunResult = "Waiting for Revit…";
-            var response = await _server.ExecuteAsync(RunMethod?.Trim(), RunParams);
+            IsBusy = true;
+            McpResponse response;
+            try
+            {
+                response = await _server.ExecuteAsync(RunMethod?.Trim(), RunParams);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
             RunSucceeded = response.Success;
             RunResult = JsonCompat.Serialize(new
             {

@@ -1,5 +1,31 @@
+<!--
+  ATAResourceDictionary.xaml – the SINGLE resource file of the MCP add-in UI.
+  Palette, images, converters and every control style live here; windows merge this file and
+  define no resources of their own.
+
+  Merge with:
+      <ResourceDictionary Source="/MCP;component/Resources/ATAResourceDictionary.xaml" />
+
+  Sections:
+    1. Palette (ATA keys + aliases used by the views)
+    2. Images
+    3. Converters
+    4. Implicit styles (TextBlock, Label)
+    5. Window chrome & containers
+    6. Buttons
+    7. Inputs
+    8. Tabs
+    9. Data grids
+   10. Progress / status
+   11. Misc (pass/fail text, side-nav toggle)
+
+  StaticResource lookups are resolved in file order, so brushes must stay above the styles using them.
+-->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:MCP.Views.Converters">
+
+    <!-- ═══ 1. Palette ═══════════════════════════════════════════════════════ -->
 
     <!--  ATA palette  -->
     <SolidColorBrush x:Key="primaryDark" Color="#2b3744" />
@@ -12,6 +38,48 @@
     <SolidColorBrush x:Key="warnAmber" Color="#cfa285" />
     <SolidColorBrush x:Key="failRed" Color="#e16e4c" />
     <SolidColorBrush x:Key="infoBlue" Color="#5571b3" />
+
+    <!--  View aliases (same colours, names used by the window layouts)  -->
+    <SolidColorBrush x:Key="DarkBrush" Color="#2B3744" />
+    <SolidColorBrush x:Key="LightBrush" Color="#C5CFD6" />
+    <SolidColorBrush x:Key="GrayBrush" Color="#A7A9AB" />
+    <SolidColorBrush x:Key="LightGrayBrush" Color="#D1D3D4" />
+
+    <!--  Neutral tints for content surfaces and grids  -->
+    <SolidColorBrush x:Key="WhiteBrush" Color="White" />
+    <SolidColorBrush x:Key="GridLineBrush" Color="#E4E6E8" />
+    <SolidColorBrush x:Key="AltRowBrush" Color="#EDF1F4" />
+    <SolidColorBrush x:Key="HeaderDividerBrush" Color="#3E4F63" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="#E62B3744" />
+
+    <!-- ═══ 2. Images (Build Action = Resource, see MCP.csproj) ══════════════ -->
+
+    <BitmapImage x:Key="ATALogoFull" UriSource="pack://application:,,,/MCP;component/Resources/ATALogoFull.png" />
+
+    <!-- ═══ 3. Converters ═══════════════════════════════════════════════════ -->
+
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+    <conv:BoolToGlyphConverter x:Key="Glyph" />
+    <!-- Running indicator: running = light, stopped = gray (on the dark header). -->
+    <conv:BoolToBrushConverter x:Key="RunningBrush" TrueBrush="{StaticResource LightBrush}" FalseBrush="{StaticResource GrayBrush}" />
+    <!-- Success / failure marks on light surfaces. -->
+    <conv:BoolToBrushConverter x:Key="ResultBrush" TrueBrush="{StaticResource DarkBrush}" FalseBrush="{StaticResource failRed}" />
+
+    <!-- ═══ 4. Implicit styles ══════════════════════════════════════════════ -->
+
+    <Style TargetType="Label">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- Dark text by default (content sits on light surfaces). Text placed on dark bands
+         sets its Foreground explicitly (LightBrush / GrayBrush). -->
+    <Style TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+    </Style>
+
+    <!-- ═══ 5. Window chrome & containers ═══════════════════════════════════ -->
 
     <!--  Outer container border  -->
     <Style x:Key="outerBorder" TargetType="Border">
@@ -35,13 +103,26 @@
         <Setter Property="CornerRadius" Value="8,8,0,0" />
     </Style>
 
-    <Style TargetType="Label">
-        <Setter Property="Foreground" Value="White" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
+    <!--  Card style (replaces materialDesign:Card)  -->
+    <Style x:Key="CardStyle" TargetType="Border">
+        <Setter Property="Background" Value="#2b3744" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="10,8" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.35" Color="Black" />
+            </Setter.Value>
+        </Setter>
     </Style>
 
-    <Style TargetType="TextBlock">
-        <Setter Property="Foreground" Value="#E6EAF1" />
+    <!--  White content card on the light-gray window background  -->
+    <Style x:Key="ContentCard" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource GrayBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Margin" Value="14,12" />
     </Style>
 
     <!--  Window-chrome buttons (close / minimise)  -->
@@ -69,6 +150,55 @@
         </Setter>
     </Style>
 
+    <!-- ═══ 6. Buttons ══════════════════════════════════════════════════════ -->
+
+    <!--  Primary action button (dark)  -->
+    <Style x:Key="ActionButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource DarkBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource LightBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="18,9" />
+        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="3"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Opacity" Value="0.85" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="bd" Property="Opacity" Value="0.7" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="bd" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Secondary action button (gray)  -->
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+        <Setter Property="Background" Value="{StaticResource GrayBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+    </Style>
+
+    <!--  Compact secondary button for dark bands (Copy / Start / Stop)  -->
+    <Style x:Key="SmallSecondaryButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="Margin" Value="6,0,0,0" />
+    </Style>
+
     <!--  Accent button (Run/Export)  -->
     <Style x:Key="AccentButton" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource accentBlue}" />
@@ -84,19 +214,6 @@
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!--  Card style (replaces materialDesign:Card)  -->
-    <Style x:Key="CardStyle" TargetType="Border">
-        <Setter Property="Background" Value="#2b3744" />
-        <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Padding" Value="10,8" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Effect">
-            <Setter.Value>
-                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.35" Color="Black" />
             </Setter.Value>
         </Setter>
     </Style>
@@ -127,7 +244,96 @@
         </Setter>
     </Style>
 
-    <!--  DataGrid shared style  -->
+    <!-- ═══ 7. Inputs ═══════════════════════════════════════════════════════ -->
+
+    <Style x:Key="InputTextBox" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource GrayBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,4" />
+        <Setter Property="SelectionBrush" Value="{StaticResource LightBrush}" />
+    </Style>
+
+    <!--  Monospace JSON editor / viewer  -->
+    <Style x:Key="CodeTextBox" TargetType="TextBox" BasedOn="{StaticResource InputTextBox}">
+        <Setter Property="FontFamily" Value="Consolas" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="AcceptsTab" Value="True" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+    </Style>
+
+    <Style x:Key="CatalogList" TargetType="ListBox">
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource GrayBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="8,4" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="bd" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="bd" Property="Background" Value="{StaticResource AltRowBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="bd" Property="Background" Value="{StaticResource GrayBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ═══ 8. Tabs ═════════════════════════════════════════════════════════ -->
+
+    <Style x:Key="ContentTabs" TargetType="TabControl">
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="BorderBrush" Value="{StaticResource GrayBrush}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="TabItem">
+                    <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Border x:Name="bd" Background="{StaticResource LightBrush}"
+                                        CornerRadius="3,3,0,0" Margin="0,0,2,0" Padding="16,7">
+                                    <ContentPresenter ContentSource="Header" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="bd" Property="Background" Value="{StaticResource DarkBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource LightBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ═══ 9. Data grids ═══════════════════════════════════════════════════ -->
+
+    <!--  DataGrid shared style (dark panels)  -->
     <Style TargetType="DataGrid">
         <Setter Property="Background" Value="#c5cfd6" />
         <Setter Property="Foreground" Value="{StaticResource darkGray}" />
@@ -175,6 +381,86 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!--  Results grid (light surfaces) – white rows, dark header, gray selection  -->
+    <Style x:Key="ResultsGrid" TargetType="DataGrid">
+        <Setter Property="AutoGenerateColumns" Value="False" />
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="CanUserSortColumns" Value="True" />
+        <Setter Property="CanUserReorderColumns" Value="True" />
+        <Setter Property="CanUserResizeRows" Value="False" />
+        <Setter Property="CanUserAddRows" Value="False" />
+        <Setter Property="SelectionUnit" Value="FullRow" />
+        <Setter Property="HeadersVisibility" Value="Column" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource GridLineBrush}" />
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="RowBackground" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="AlternatingRowBackground" Value="{StaticResource AltRowBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="RowHeaderWidth" Value="0" />
+        <Setter Property="ColumnHeaderStyle">
+            <Setter.Value>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="Background" Value="{StaticResource DarkBrush}" />
+                    <Setter Property="Foreground" Value="{StaticResource LightBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="FontSize" Value="12.5" />
+                    <Setter Property="Padding" Value="10,8" />
+                    <Setter Property="BorderThickness" Value="0,0,1,0" />
+                    <Setter Property="BorderBrush" Value="{StaticResource HeaderDividerBrush}" />
+                    <Setter Property="Cursor" Value="Hand" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="CellStyle">
+            <Setter.Value>
+                <Style TargetType="DataGridCell">
+                    <Setter Property="Padding" Value="8,5" />
+                    <Setter Property="BorderThickness" Value="0" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="DataGridCell">
+                                <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Background" Value="{StaticResource GrayBrush}" />
+                            <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ═══ 10. Progress / status ═══════════════════════════════════════════ -->
+
+    <Style x:Key="AnalysisProgressBar" TargetType="ProgressBar">
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Background" Value="{StaticResource GrayBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource LightBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="8" ClipToBounds="True">
+                        <Rectangle x:Name="PART_Indicator"
+                                   Fill="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Left"
+                                   RadiusX="8" RadiusY="8" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ═══ 11. Misc ════════════════════════════════════════════════════════ -->
 
     <!--  Pass/Fail indicator as text (replaces tick/cross images)  -->
     <Style x:Key="PassText" TargetType="TextBlock">

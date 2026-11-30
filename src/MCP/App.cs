@@ -24,7 +24,7 @@ namespace MCP
     ///                                     (model changes → one named, undoable Transaction).
     ///   5. Commands/                    – small, stateless handlers grouped by concern
     ///                                     (Query, Parameters, Create, Modify, Views, Batch, Export).
-    ///   6. MVVM UI (Mvvm/, ViewModels/, Views/, Themes/) – optional console window; talks to the
+    ///   6. MVVM UI (Mvvm/, ViewModels/, Views/, Resources/) – optional console window; talks to the
     ///                                     core only through Services/ interfaces.
     ///
     /// Multi-version: one code base compiled per Revit year (see MCP.csproj); API differences live in

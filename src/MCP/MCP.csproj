@@ -107,6 +107,14 @@
     <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitVersion).*" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      UI images used through pack URIs (Resources/ATAResourceDictionary.xaml). Only the files the UI
+      references are compiled in; other images in Resources/ (e.g. ATACover.png) stay out of the DLL.
+    -->
+    <Resource Include="Resources\ATALogoFull.png" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <!-- System.Text.Json is in-box on .NET 8; on .NET Framework it ships as a package. -->
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
