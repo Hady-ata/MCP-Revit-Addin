@@ -148,9 +148,13 @@ Then adjust `Compat/RevitCompat.cs` if the API changed.
 ### Deployment
 
 Revit only loads add-ins listed in a `.addin` manifest in `%AppData%\Autodesk\Revit\Addins\<year>\`.
-Every build on Windows writes `MCP.addin` there. The manifest points at the DLL just built
-(`src\MCP\bin\<Configuration>\MCP.dll`), so restarting Revit (or pressing F5) loads the latest build.
-A copy of the manifest is also written next to the DLL. Pass `-p:RegisterAddin=false` to skip registration.
+Every **Debug** build on Windows writes `MCP.addin` there, pointing at the DLL just built
+(`src\MCP\bin\Debug.R2x\MCP.dll`), so restarting Revit (or pressing F5) loads the debuggable build.
+Release builds leave that folder alone. Otherwise a later Release build would replace the registration, and Revit
+would load optimised code while you debug. Every build also writes a copy of the manifest next to the DLL.
+
+* Register a Release build: `dotnet build -c Release.R25 -p:RegisterAddin=true`
+* Skip registration: `-p:RegisterAddin=false`
 
 To deploy elsewhere, copy the whole output folder for the matching year, including the `Companion` sub-folder (the
 Claude Desktop bridge and chat program). Then put the generated `MCP.addin` in that year's `Addins` folder and edit

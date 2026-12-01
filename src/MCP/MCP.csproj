@@ -169,20 +169,23 @@
 
   <!-- ── Revit registration ─────────────────────────────────────────────────
        Revit only loads add-ins listed in a .addin manifest inside
-       %AppData%\Autodesk\Revit\Addins\<year>\. After every build on Windows this target writes
-       MCP.addin there, pointing at the DLL just built (bin\<Configuration>\MCP.dll), so F5 / a
-       restart of Revit picks up the latest build. The same manifest is also written next to the
-       DLL for manual deployment.
-       Disable with:  dotnet build -p:RegisterAddin=false
+       %AppData%\Autodesk\Revit\Addins\<year>\. After every DEBUG build on Windows this target writes
+       MCP.addin there, pointing at the DLL just built (bin\Debug.R2x\MCP.dll), so F5 / a restart of
+       Revit loads the debuggable build. Release builds do NOT touch the Revit Addins folder (otherwise
+       the last Release build would replace the Debug registration and Revit would load optimised code
+       while debugging); they only write MCP.addin next to the DLL for deployment.
+       Register a Release build:  dotnet build -c Release.R25 -p:RegisterAddin=true
+       Skip registration:         dotnet build -p:RegisterAddin=false
   -->
   <PropertyGroup>
-    <RegisterAddin Condition="'$(RegisterAddin)' == ''">true</RegisterAddin>
+    <RegisterAddin Condition="'$(RegisterAddin)' == '' And $(Configuration.StartsWith('Debug'))">true</RegisterAddin>
+    <RegisterAddin Condition="'$(RegisterAddin)' == ''">false</RegisterAddin>
     <AddinClientId>a67af9ef-3428-4011-8b03-e3181a27e62f</AddinClientId>
     <RevitAddinsFolder>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)</RevitAddinsFolder>
   </PropertyGroup>
 
   <Target Name="WriteRevitAddinManifest" AfterTargets="Build"
-          Condition="'$(OS)' == 'Windows_NT' And '$(RegisterAddin)' == 'true' And '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(OS)' == 'Windows_NT' And '$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
       <_AddinLine Include="&lt;%3Fxml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;%3F&gt;" />
       <_AddinLine Include="&lt;RevitAddIns&gt;" />
@@ -196,10 +199,14 @@
       <_AddinLine Include="  &lt;/AddIn&gt;" />
       <_AddinLine Include="&lt;/RevitAddIns&gt;" />
     </ItemGroup>
-    <MakeDir Directories="$(RevitAddinsFolder)" />
-    <WriteLinesToFile File="$(RevitAddinsFolder)\MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
     <WriteLinesToFile File="$(TargetDir)MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-    <Message Importance="high" Text="MCP registered for Revit $(RevitVersion): $(RevitAddinsFolder)\MCP.addin → $(TargetPath)" />
+    <MakeDir Directories="$(RevitAddinsFolder)" Condition="'$(RegisterAddin)' == 'true'" />
+    <WriteLinesToFile File="$(RevitAddinsFolder)\MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Condition="'$(RegisterAddin)' == 'true'" />
+    <Message Importance="high" Condition="'$(RegisterAddin)' == 'true'"
+             Text="MCP registered for Revit $(RevitVersion): $(RevitAddinsFolder)\MCP.addin → $(TargetPath)" />
+    <Message Importance="high" Condition="'$(RegisterAddin)' != 'true'"
+             Text="MCP: $(Configuration) build is not registered with Revit (Debug builds are). Add -p:RegisterAddin=true to register it." />
   </Target>
 
 </Project>
