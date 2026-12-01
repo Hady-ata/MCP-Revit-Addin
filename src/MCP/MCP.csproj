@@ -34,6 +34,8 @@
     <!-- Lets the project build on non-Windows CI agents (reference assemblies only). -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Same folder whether built from the solution (Platform=x64) or the project: bin\<Configuration>\ -->
+    <OutputPath>bin\$(Configuration)\</OutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Missing XML comments are not errors; documentation is best-effort on public API. -->
     <NoWarn>$(NoWarn);CS1591;CS1573;NU1603;NU1701</NoWarn>
@@ -130,12 +132,40 @@
     <Resource Include="Resources\ATALogoFull.png" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' != 'net48'">
+    <!-- DPAPI (per-user encryption of the API key); in-box on .NET Framework via System.Security. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <!-- System.Text.Json is in-box on .NET 8; on .NET Framework it ships as a package. -->
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
   </ItemGroup>
+
+  <!-- ── Companion process (Claude Desktop stdio bridge + in-Revit chat agent) ─────────────
+       MCP.Companion.exe is built for .NET Framework 4.8 (present on every Windows machine) and copied
+       into a "Companion" sub-folder of this add-in's output, so its dependencies (Anthropic SDK,
+       System.Text.Json 10) never sit next to MCP.dll or load into Revit.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\MCP.Companion\MCP.Companion.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      SetTargetFramework="TargetFramework=net48"
+                      GlobalPropertiesToRemove="Platform" />
+  </ItemGroup>
+
+  <Target Name="CopyCompanion" AfterTargets="Build">
+    <ItemGroup>
+      <_CompanionFile Include="..\MCP.Companion\bin\out\net48\**\*.*" Exclude="..\MCP.Companion\bin\out\net48\**\*.pdb" Condition="!$(Configuration.StartsWith('Debug'))" />
+      <_CompanionFile Include="..\MCP.Companion\bin\out\net48\**\*.*" Condition="$(Configuration.StartsWith('Debug'))" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_CompanionFile)" DestinationFiles="@(_CompanionFile->'$(TargetDir)Companion\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 
   <!-- ── Revit registration ─────────────────────────────────────────────────
        Revit only loads add-ins listed in a .addin manifest inside

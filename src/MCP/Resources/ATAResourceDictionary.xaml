@@ -61,6 +61,10 @@
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
     <conv:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
     <conv:BoolToGlyphConverter x:Key="Glyph" />
+    <!-- Visible only when a count is 0 (empty-state hints). -->
+    <conv:ZeroToVisibilityConverter x:Key="ZeroToVis" />
+    <!-- Collapsed when a string is null/empty. -->
+    <conv:NullToCollapsedConverter x:Key="NullToCollapsed" />
     <!-- Running indicator: running = light, stopped = gray (on the dark header). -->
     <conv:BoolToBrushConverter x:Key="RunningBrush" TrueBrush="{StaticResource LightBrush}" FalseBrush="{StaticResource GrayBrush}" />
     <!-- Success / failure marks on light surfaces. -->
@@ -437,6 +441,209 @@
                 </Style>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- ═══ 9b. LLM selector, radio buttons, password box ═══════════════════ -->
+
+    <!--  ComboBox on the dark info band (LLM selector). Disabled items = future-sprint providers.  -->
+    <Style x:Key="DarkComboToggle" TargetType="ToggleButton">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ClickMode" Value="Press" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="bd" Background="Transparent" CornerRadius="3">
+                        <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                                   Foreground="{StaticResource DarkBrush}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="LlmComboBox" TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="Background" Value="{StaticResource LightBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinWidth" Value="170" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="3" />
+                        <ContentPresenter Margin="12,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
+                        <ToggleButton Style="{StaticResource DarkComboToggle}"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
+                               Focusable="False" PopupAnimation="Slide">
+                            <Border Background="{StaticResource WhiteBrush}" BorderBrush="{StaticResource GrayBrush}" BorderThickness="1"
+                                    CornerRadius="3" Margin="0,2,0,0"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ItemsPresenter Margin="0,3" />
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ComboBoxItem">
+                    <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                    <Setter Property="ToolTip" Value="{Binding Note}" />
+                    <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ComboBoxItem">
+                                <Border x:Name="bd" Background="Transparent" Padding="12,6">
+                                    <ContentPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsHighlighted" Value="True">
+                                        <Setter TargetName="bd" Property="Background" Value="{StaticResource AltRowBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="bd" Property="Background" Value="{StaticResource LightBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="bd" Property="Opacity" Value="0.5" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding DisplayName}" Foreground="{StaticResource DarkBrush}" />
+                        <TextBlock Text="  · coming soon" Foreground="{StaticResource GrayBrush}" FontWeight="Normal"
+                                   Visibility="{Binding IsAvailable, Converter={StaticResource InverseBoolToVis}}" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Radio buttons on the dark info band (Claude connection mode)  -->
+    <Style x:Key="DarkRadioButton" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource LightBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Margin" Value="18,0,0,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Grid Width="16" Height="16" VerticalAlignment="Center">
+                            <Ellipse Stroke="{StaticResource LightBrush}" StrokeThickness="1.5" />
+                            <Ellipse x:Name="dot" Width="8" Height="8" Fill="{StaticResource LightBrush}" Visibility="Collapsed" />
+                        </Grid>
+                        <ContentPresenter Margin="7,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="dot" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Opacity" Value="0.85" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="InputPasswordBox" TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource GrayBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="6,5" />
+        <Setter Property="SelectionBrush" Value="{StaticResource LightBrush}" />
+    </Style>
+
+    <!--  Section heading inside the content card  -->
+    <Style x:Key="SectionHeading" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,14,0,6" />
+    </Style>
+
+    <!-- ═══ 9c. Chat transcript ═════════════════════════════════════════════ -->
+
+    <!--  Bubble container: alignment + colours by ChatItemViewModel.Role  -->
+    <Style x:Key="ChatBubble" TargetType="Border">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="Margin" Value="0,4" />
+        <Setter Property="MaxWidth" Value="720" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Background" Value="{StaticResource AltRowBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource GridLineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Role}" Value="User">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Background" Value="{StaticResource DarkBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource DarkBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Role}" Value="Tool">
+                <Setter Property="Background" Value="{StaticResource WhiteBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource LightBrush}" />
+                <Setter Property="Padding" Value="10,6" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsError}" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource failRed}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--  Bubble text: a read-only, borderless TextBox so users can select and copy the reply  -->
+    <Style x:Key="ChatSelectableText" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{StaticResource DarkBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="SelectionBrush" Value="{StaticResource GrayBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Role}" Value="User">
+                <Setter Property="Foreground" Value="{StaticResource LightBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsError}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource failRed}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="ChatBubbleHeader" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource GrayBrush}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,3" />
     </Style>
 
     <!-- ═══ 10. Progress / status ═══════════════════════════════════════════ -->

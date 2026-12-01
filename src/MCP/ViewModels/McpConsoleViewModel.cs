@@ -19,6 +19,7 @@ namespace MCP.ViewModels
     /// the UI thread with <see cref="UiDispatcher"/>.
     ///
     /// Sections:
+    ///   * Assistant – LLM combo box (Claude now; DeepSeek / ChatGPT later) and Claude connection
     ///   * Status    – endpoint, running state, pending queue length, Start/Stop
     ///   * Activity  – live request log
     ///   * Commands  – catalog of every registered command (+ example params)
@@ -42,8 +43,10 @@ namespace MCP.ViewModels
         private bool _runSucceeded;
         private bool _isBusy;
 
-        public McpConsoleViewModel(IMcpServerService server, IRequestLogService log, ICommandCatalogService catalog)
+        public McpConsoleViewModel(IMcpServerService server, IRequestLogService log, ICommandCatalogService catalog,
+                                   AssistantViewModel assistant = null)
         {
+            Assistant = assistant;
             _server = server ?? throw new ArgumentNullException(nameof(server));
             _log = log ?? throw new ArgumentNullException(nameof(log));
             Catalog = new CommandCatalogViewModel(catalog ?? throw new ArgumentNullException(nameof(catalog)));
@@ -82,6 +85,9 @@ namespace MCP.ViewModels
 
         /// <summary>True while a Run request waits for Revit; drives the busy overlay.</summary>
         public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
+
+        /// <summary>LLM selection + Claude connection (Assistant tab).</summary>
+        public AssistantViewModel Assistant { get; }
 
         // ───────────────────────────── activity ─────────────────────────────
 
@@ -170,6 +176,7 @@ namespace MCP.ViewModels
         {
             _server.StatusChanged -= OnServerStatusChanged;
             _log.EntryAdded -= OnEntryAdded;
+            Assistant?.Dispose();
         }
     }
 }

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    MCP.Companion.exe – runs OUTSIDE Revit, next to the add-in (in a "Companion" sub-folder).
+
+      bridge mode  Claude Desktop launches it as a stdio MCP server; every JSON-RPC message is
+                   forwarded to the add-in's HTTP endpoint (http://localhost:48884/mcp/).
+      chat mode    The add-in launches it for "Type in Revit": it runs the Claude API tool-use loop with
+                   the official Anthropic SDK and calls Revit through the same MCP endpoint.
+
+    It is a separate process because the Anthropic SDK needs System.Text.Json 10, which cannot load
+    inside Revit 2025/2026 (Revit already loads the .NET 8 version) – out of process there is no conflict.
+
+    net48 is the shipped build (present on every Windows machine); net8.0 exists for cross-platform tests.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net48;net8.0</TargetFrameworks>
+    <AssemblyName>MCP.Companion</AssemblyName>
+    <RootNamespace>MCP.Companion</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Output independent of the (Revit-year) solution configuration, so the add-in can copy it. -->
+    <OutputPath>$(MSBuildThisFileDirectory)bin\out\</OutputPath>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <Configurations>Debug;Release;Debug.R22;Debug.R23;Debug.R24;Debug.R25;Debug.R26;Release.R22;Release.R23;Release.R24;Release.R25;Release.R26</Configurations>
+    <Platforms>AnyCPU;x64</Platforms>
+    <NoWarn>$(NoWarn);NU1603;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(Configuration.StartsWith('Debug'))">
+    <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration.StartsWith('Release'))">
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.15.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+</Project>

@@ -38,6 +38,9 @@ namespace MCP
         public RequestLogService RequestLog { get; }
         public McpServerService Server { get; }
         public CommandCatalogService Catalog { get; }
+        public McpClientTracker Clients { get; }
+        public SecretStore Secrets { get; }
+        public ClaudeSetupService ClaudeSetup { get; }
 
         private readonly ExternalEvent _externalEvent;
         private readonly LocalHttpRequestSource _http;
@@ -59,9 +62,12 @@ namespace MCP
             _externalEvent = ExternalEvent.Create(handler);
             Queue.Attach(_externalEvent);
 
-            _http = new LocalHttpRequestSource(Queue, () => Settings);
-            Server = new McpServerService(_http, Queue);
+            Clients = new McpClientTracker();
+            _http = new LocalHttpRequestSource(Queue, () => Settings, Registry, Clients);
+            Server = new McpServerService(_http, Queue, Clients);
             Catalog = new CommandCatalogService(Registry);
+            Secrets = new SecretStore();
+            ClaudeSetup = new ClaudeSetupService(() => Server.Endpoint);
         }
 
         internal static McpHost Initialise(UIControlledApplication application)

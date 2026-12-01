@@ -11,6 +11,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:MCP.ViewModels"
+        xmlns:views="clr-namespace:MCP.Views"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:McpConsoleViewModel, IsDesignTimeCreatable=False}"
         Title="MCP for Revit"
@@ -78,9 +79,22 @@
                         <TextBlock Text="{Binding Endpoint}" FontFamily="Consolas" Margin="12,0,0,0"
                                    Foreground="{StaticResource GrayBrush}" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Margin="0,5,0,0" FontSize="12" TextWrapping="Wrap"
-                               Foreground="{StaticResource GrayBrush}"
-                               Text="Activity shows every request processed on Revit's main thread. Commands lists everything MCP clients can call. Run executes any command through the same queue." />
+                    <!-- LLM selector + Claude connection mode -->
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0" DataContext="{Binding Assistant}">
+                        <TextBlock Text="LLM" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"
+                                   Foreground="{StaticResource LightBrush}" />
+                        <ComboBox Style="{StaticResource LlmComboBox}"
+                                  ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
+                                  ToolTip="Language model used to drive Revit. DeepSeek and ChatGPT are planned for future sprints." />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsClaude, Converter={StaticResource BoolToVis}}">
+                            <RadioButton Style="{StaticResource DarkRadioButton}" GroupName="ClaudeMode"
+                                         Content="Claude Desktop / Claude Code (MCP)" IsChecked="{Binding UseMcpMode, Mode=TwoWay}"
+                                         ToolTip="Chat in the Claude app; it connects to Revit through this add-in's MCP endpoint." />
+                            <RadioButton Style="{StaticResource DarkRadioButton}" GroupName="ClaudeMode"
+                                         Content="Type in Revit (API key)" IsChecked="{Binding UseChatMode, Mode=TwoWay}"
+                                         ToolTip="Chat inside this window using your Anthropic API key." />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -88,6 +102,117 @@
         <!-- ══ Content card ══════════════════════════════════════════════ -->
         <Border Grid.Row="2" Style="{StaticResource ContentCard}">
             <TabControl Style="{StaticResource ContentTabs}" Margin="8,8,8,0">
+
+                <!-- Assistant: LLM connection (MCP setup) or in-Revit chat -->
+                <TabItem Header="Assistant" DataContext="{Binding Assistant}">
+                    <Grid Margin="0,4,0,8">
+
+                        <!-- ── Claude through MCP (Claude Desktop / Claude Code) ── -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      Visibility="{Binding ShowMcpPanel, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Margin="4,0,12,0">
+                                <TextBlock Style="{StaticResource SectionHeading}" Margin="0,8,0,4" Text="Connect Claude to Revit through MCP" />
+                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource GrayBrush}" Text="{Binding ConnectionText}" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Text="Keep Revit open with the endpoint running. Claude then sees every MCP command as a tool and can model directly in the open project; each change is one undo step (Ctrl+Z)." />
+
+                                <TextBlock Style="{StaticResource SectionHeading}" Text="Claude Desktop" />
+                                <TextBlock TextWrapping="Wrap"
+                                           Text="1. Click Add to Claude Desktop.   2. Quit Claude Desktop completely (also from the system tray) and start it again.   3. Ask Claude to model something – the Revit tools appear in the tools menu of the chat." />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,6">
+                                    <Button Content="Add to Claude Desktop" Style="{StaticResource ActionButton}" Command="{Binding AddToClaudeDesktopCommand}"
+                                            ToolTip="Adds a &quot;revit&quot; server to claude_desktop_config.json (a .bak backup is kept)." />
+                                    <Button Content="Copy config JSON" Style="{StaticResource SecondaryButton}" Command="{Binding CopyDesktopConfigCommand}" />
+                                </StackPanel>
+                                <TextBox Style="{StaticResource CodeTextBox}" IsReadOnly="True" MaxHeight="150" Text="{Binding ClaudeDesktopSnippet, Mode=OneWay}" />
+
+                                <TextBlock Style="{StaticResource SectionHeading}" Text="Claude Code" />
+                                <TextBlock TextWrapping="Wrap" Text="Run this once in a terminal, then use /mcp in Claude Code to check that &quot;revit&quot; is connected." />
+                                <DockPanel Margin="0,8,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                            Command="{Binding CopyClaudeCodeCommand}" />
+                                    <TextBox Style="{StaticResource InputTextBox}" FontFamily="Consolas" IsReadOnly="True"
+                                             Text="{Binding ClaudeCodeCommand, Mode=OneWay}" VerticalContentAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- ── Chat inside Revit (Claude API key) ── -->
+                        <DockPanel Visibility="{Binding ShowChatPanel, Converter={StaticResource BoolToVis}}" Margin="4,8,4,0">
+
+                            <!-- API key -->
+                            <Border DockPanel.Dock="Top" Background="{StaticResource AltRowBrush}" CornerRadius="3" Padding="10,8" Margin="0,0,0,8">
+                                <Grid>
+                                    <DockPanel Visibility="{Binding ShowKeyEntry, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock DockPanel.Dock="Left" Text="Anthropic API key" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <Button DockPanel.Dock="Right" Content="Save key" Style="{StaticResource ActionButton}" Margin="10,0,0,0"
+                                                Command="{Binding SaveApiKeyCommand}" />
+                                        <PasswordBox Style="{StaticResource InputPasswordBox}" VerticalContentAlignment="Center"
+                                                     views:PasswordBoxAssist.BoundPassword="{Binding ApiKeyInput, Mode=TwoWay}"
+                                                     ToolTip="Stored encrypted for your Windows account (DPAPI). Get a key at console.anthropic.com." />
+                                    </DockPanel>
+                                    <DockPanel Visibility="{Binding ShowKeyEntry, Converter={StaticResource InverseBoolToVis}}">
+                                        <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource SmallSecondaryButton}" Command="{Binding ClearApiKeyCommand}" />
+                                        <Button DockPanel.Dock="Right" Content="Change key" Style="{StaticResource SmallSecondaryButton}" Command="{Binding ChangeApiKeyCommand}" />
+                                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                                            <Run Text="API key saved (encrypted for your Windows account)  ·  Model:" />
+                                            <Run Text="{Binding Model, Mode=OneWay}" FontWeight="SemiBold" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Input -->
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="10,0,0,0">
+                                    <Button Content="Send" Style="{StaticResource ActionButton}" Command="{Binding SendCommand}" ToolTip="Send (Enter). Shift+Enter for a new line." />
+                                    <Button Content="Stop" Style="{StaticResource SecondaryButton}" Command="{Binding CancelCommand}" />
+                                    <Button Content="New chat" Style="{StaticResource SecondaryButton}" Command="{Binding NewChatCommand}" Margin="0" />
+                                </StackPanel>
+                                <TextBox Style="{StaticResource InputTextBox}" MinHeight="40" MaxHeight="120" AcceptsReturn="True"
+                                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center"
+                                         IsEnabled="{Binding CanChat}"
+                                         Text="{Binding ChatInput, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="e.g. Create a 6 x 4 m room on Level 1 with 200 mm walls and a door in the south wall.">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding SendCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding ChatStatus}" Foreground="{StaticResource GrayBrush}" Margin="0,6,0,0" />
+
+                            <!-- Transcript -->
+                            <Border BorderBrush="{StaticResource GridLineBrush}" BorderThickness="1" CornerRadius="3">
+                                <Grid>
+                                    <TextBlock Margin="16" TextWrapping="Wrap" Foreground="{StaticResource GrayBrush}"
+                                               Text="Ask Claude to inspect or model in the open Revit project, e.g. &quot;List the levels&quot; or &quot;Create a 6 x 4 m room on Level 1 with a door&quot;. Every change is one undo step in Revit."
+                                               Visibility="{Binding ChatItems.Count, Converter={StaticResource ZeroToVis}}" />
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10,6"
+                                                  views:ScrollAssist.FollowItems="{Binding ChatItems}">
+                                        <ItemsControl ItemsSource="{Binding ChatItems}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Style="{StaticResource ChatBubble}">
+                                                        <StackPanel>
+                                                            <TextBlock Style="{StaticResource ChatBubbleHeader}" Text="{Binding Header}" />
+                                                            <TextBox Style="{StaticResource ChatSelectableText}" Text="{Binding Text, Mode=OneWay}" />
+                                                            <Expander Header="Details" Margin="0,4,0,0" Foreground="{StaticResource GrayBrush}"
+                                                                      Visibility="{Binding Detail, Converter={StaticResource NullToCollapsed}}">
+                                                                <TextBox Style="{StaticResource CodeTextBox}" IsReadOnly="True" MaxHeight="200"
+                                                                         Text="{Binding Detail, Mode=OneWay}" />
+                                                            </Expander>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </DockPanel>
+                    </Grid>
+                </TabItem>
 
                 <!-- Activity -->
                 <TabItem Header="Activity">

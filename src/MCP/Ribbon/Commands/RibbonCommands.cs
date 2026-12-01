@@ -4,6 +4,7 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using MCP.Core;
+using MCP.Llm;
 using MCP.ViewModels;
 using MCP.Views;
 
@@ -32,8 +33,18 @@ namespace MCP.Ribbon.Commands
                 }
 
                 var host = McpHost.Current;
-                var viewModel = new McpConsoleViewModel(host.Server, host.RequestLog, host.Catalog);
-                _window = new McpConsoleWindow(viewModel);
+                McpConsoleWindow window = null;
+                var prompt = new WpfUserPrompt(() => window);
+                var assistant = new AssistantViewModel(host.Server, host.Secrets, host.ClaudeSetup, host.Settings, prompt,
+                    () => new ClaudeCompanionAssistant(
+                        host.ClaudeSetup.CompanionPath,
+                        host.Secrets.GetApiKey,
+                        () => host.Server.Endpoint,
+                        () => host.Settings.ClaudeModel,
+                        () => host.Settings.AuthToken));
+                var viewModel = new McpConsoleViewModel(host.Server, host.RequestLog, host.Catalog, assistant);
+                window = new McpConsoleWindow(viewModel);
+                _window = window;
 
                 // Parent the WPF window to Revit so it minimises / stays on top with Revit.
                 new WindowInteropHelper(_window) { Owner = commandData.Application.MainWindowHandle };

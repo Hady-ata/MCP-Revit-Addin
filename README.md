@@ -1,10 +1,82 @@
 # MCP for Revit
 
-A Revit add-in that exposes the Revit API to external clients (an MCP server, scripts, AI agents) through a
-JSON-RPC endpoint. Every request is queued and run on Revit's main thread through `ExternalEvent`. Every model
+A Revit add-in that lets an LLM model in Revit. It is a **Model Context Protocol (MCP) server**: Claude Desktop,
+Claude Code, the built-in chat and scripts call its 49 Revit tools over a local endpoint. Every request is queued and run on Revit's main thread through `ExternalEvent`. Every model
 change is wrapped in a named `Transaction`, so it can be undone with **Ctrl+Z**.
 
 One code base builds for **Revit 2022–2024 (.NET Framework 4.8)** and **Revit 2025–2026 (.NET 8)**.
+
+---
+
+## Using an LLM with Revit
+
+Open **MCP → Console** and pick the model in the **LLM** box. **Claude** works in this release.
+**DeepSeek** and **ChatGPT** are listed but disabled until a later sprint.
+
+With **Claude** selected, choose how to connect:
+
+| Option | How it works | You need |
+|---|---|---|
+| **Claude Desktop / Claude Code (MCP)** (default) | You chat in the Claude app, which calls the Revit tools over MCP. | Claude Desktop or Claude Code. No API key in Revit. |
+| **Type in Revit (API key)** | You chat in the **Assistant** tab, and the add-in runs Claude with the same tools. | An Anthropic API key, entered in the Assistant tab. |
+
+Every tool call runs on Revit's main thread in its own transaction, so every change Claude makes can be undone
+with Ctrl+Z. Keep Revit open with the endpoint running (**Start**).
+
+### Claude Desktop
+
+1. In the Assistant tab, click **Add to Claude Desktop**. This adds a `revit` server to
+   `%AppData%\Claude\claude_desktop_config.json` and keeps a `.bak` copy of the old file. Microsoft Store installs
+   of Claude are detected too.
+2. Quit Claude Desktop completely, including from the system tray, then start it again.
+3. Ask Claude to model something. The Revit tools appear in the chat's tools menu.
+
+Claude Desktop starts local MCP servers as processes, so the entry runs `Companion\MCP.Companion.exe bridge`. That
+program passes each MCP message between Claude Desktop and the endpoint. To set it up by hand, use **Copy config JSON**:
+
+```json
+{ "mcpServers": { "revit": { "command": "<add-in folder>\\Companion\\MCP.Companion.exe",
+                             "args": ["bridge", "--url", "http://localhost:48884/mcp/"] } } }
+```
+
+### Claude Code
+
+Claude Code connects to the endpoint directly over HTTP:
+
+```bash
+claude mcp add --transport http revit http://localhost:48884/mcp/
+```
+
+Run `/mcp` in Claude Code to check that `revit` is connected.
+
+### Type in Revit (API key)
+
+Paste an Anthropic API key and click **Save key**. The key is encrypted with Windows DPAPI for the current Windows user
+and stored in `%AppData%\MCP\settings.json`. If no key is saved, the add-in uses the `ANTHROPIC_API_KEY` environment
+variable.
+
+The chat runs in a separate process, `Companion\MCP.Companion.exe chat`, which uses the official Anthropic C# SDK.
+It can't run inside Revit: the SDK needs System.Text.Json 10, and Revit 2025/2026 have already loaded version 8.
+Defaults:
+
+* Model `claude-opus-5-5`, set by `claudeModel` in the settings file.
+* Effort `medium`.
+* Server-side refusal fallback turned on.
+* At most 25 tool rounds per message.
+
+The add-in passes the key to the companion through an environment variable, never on the command line, and never
+writes it to a log. The companion calls Revit through the same MCP endpoint, and exits when Revit or the console
+window closes.
+
+### Adding DeepSeek / ChatGPT later
+
+`Llm/LlmProviders.cs` lists the providers. To add one:
+
+1. Implement `Llm/IChatAssistant` for it.
+2. Set `IsAvailable = true` in `Llm/LlmProviders.cs`.
+3. Create the new assistant in the factory in `Ribbon/Commands/RibbonCommands.cs`.
+
+Any MCP-capable client can already use the endpoint, because it is not tied to Claude.
 
 ---
 
@@ -80,8 +152,9 @@ Every build on Windows writes `MCP.addin` there. The manifest points at the DLL 
 (`src\MCP\bin\<Configuration>\MCP.dll`), so restarting Revit (or pressing F5) loads the latest build.
 A copy of the manifest is also written next to the DLL. Pass `-p:RegisterAddin=false` to skip registration.
 
-To deploy elsewhere, copy the whole output folder for the matching year. Then put the generated `MCP.addin` in
-that year's `Addins` folder and edit its `<Assembly>` path.
+To deploy elsewhere, copy the whole output folder for the matching year, including the `Companion` sub-folder (the
+Claude Desktop bridge and chat program). Then put the generated `MCP.addin` in that year's `Addins` folder and edit
+its `<Assembly>` path.
 
 ## Settings
 
@@ -95,13 +168,26 @@ that year's `Addins` folder and edit its `<Assembly>` path.
   "defaultUnits": "mm",
   "authToken": null,
   "maxQueueLength": 500,
-  "maxRequestsPerCycle": 25
+  "maxRequestsPerCycle": 25,
+  "selectedLlm": "claude",
+  "claudeMode": "mcp",
+  "claudeModel": "claude-opus-5-5",
+  "claudeApiKeyProtected": null
 }
 ```
 
 If `authToken` is set, clients must send it in the `X-MCP-Token` header. Logs are written to `%AppData%\MCP\logs`.
 
 ## Protocol
+
+The endpoint handles two kinds of request at the same URL:
+
+* **MCP (Streamable HTTP with JSON responses):** `initialize`, `notifications/*` (answered with HTTP 202), `ping`, `tools/list` and `tools/call`.
+  * Protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05` are supported.
+  * `initialize` returns an `Mcp-Session-Id`.
+  * Requests from browsers with a non-local `Origin` are rejected.
+  * When `export_view_image` returns base64, the images come back as MCP `image` blocks.
+* **Direct commands** (shown below) for scripts and tests.
 
 ```bash
 curl -s -X POST http://localhost:48884/mcp/ -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"get_elements","params":{"category":"OST_Walls","limit":5}}'
@@ -170,8 +256,10 @@ The console (**MCP → Console**) is a borderless, modeless WPF window built wit
 other ATA tool windows:
 
 * A dark header with the ATA logo, a centred title and minimise/close buttons. Drag the header to move the window.
-* A dark info band with the endpoint status and the **Copy**, **Start** and **Stop** buttons.
-* A white content card with three tabs:
+* A dark info band with the endpoint status, the **Copy**, **Start** and **Stop** buttons, the **LLM** combo box and,
+  for Claude, the connection radio buttons.
+* A white content card with four tabs:
+  * **Assistant**: Claude Desktop / Claude Code setup, or the in-Revit chat with Claude.
   * **Activity**: a live request log.
   * **Commands**: the command catalog with example params.
   * **Run**: execute any command through the same queue that remote clients use.

@@ -17,6 +17,9 @@ namespace MCP.Services
         int PendingCount { get; }
         string LastError { get; }
 
+        /// <summary>Last MCP client that connected (e.g. "claude-ai 0.12" for Claude Desktop), or null.</summary>
+        McpClientInfo ConnectedClient { get; }
+
         /// <summary>Raised (on any thread) when IsRunning / PendingCount / LastError change.</summary>
         event EventHandler StatusChanged;
 
@@ -33,12 +36,18 @@ namespace MCP.Services
         private readonly RequestQueue _queue;
         private string _lastError;
 
-        public McpServerService(IRequestSource source, RequestQueue queue)
+        private readonly McpClientTracker _clients;
+
+        public McpServerService(IRequestSource source, RequestQueue queue, McpClientTracker clients)
         {
             _source = source;
             _queue = queue;
+            _clients = clients;
             _queue.PendingCountChanged += (s, e) => OnStatusChanged();
+            if (_clients != null) _clients.Changed += (s, e) => OnStatusChanged();
         }
+
+        public McpClientInfo ConnectedClient => _clients?.Current;
 
         public event EventHandler StatusChanged;
 

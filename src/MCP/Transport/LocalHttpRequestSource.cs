@@ -12,12 +12,17 @@ using MCP.Core;
 namespace MCP.Transport
 {
     /// <summary>
-    /// Example transport: a JSON-RPC 2.0 endpoint on http://localhost:PORT/mcp/ (loopback only).
+    /// Local transport: a JSON-RPC 2.0 endpoint on http://localhost:PORT/mcp/ (loopback only) that speaks
+    /// two dialects on the same URL:
     ///
-    /// Intended to be called by an external MCP server process (stdio ↔ HTTP bridge) or any script:
+    ///   * MCP (Model Context Protocol, Streamable HTTP with JSON responses) – initialize, tools/list,
+    ///     tools/call ... – used by Claude Code directly, by Claude Desktop through MCP.Companion.exe
+    ///     (stdio bridge) and by the in-Revit chat companion. See <see cref="McpProtocolHandler"/>.
+    ///   * Direct commands – {"method":"create_wall","params":{...}} – for scripts and tests.
     ///
-    ///   POST /mcp/      {"jsonrpc":"2.0","id":1,"method":"get_elements","params":{"category":"OST_Walls"}}
-    ///   GET  /mcp/health → {"status":"ok", ...}
+    ///   POST /mcp/        JSON-RPC request, notification or batch (array)
+    ///   GET  /mcp/health  {"status":"ok", ...}
+    ///   GET  /mcp/        405 (this server does not open server-initiated SSE streams)
     ///
     /// Threading: HttpListener callbacks run on thread-pool threads. This class never touches the
     /// Revit API; it converts HTTP bodies into <see cref="McpRequest"/>s, submits them to the
@@ -29,15 +34,17 @@ namespace MCP.Transport
 
         private readonly RequestQueue _queue;
         private readonly Func<McpSettings> _settings;
+        private readonly McpProtocolHandler _mcp;
         private readonly object _gate = new object();
         private HttpListener _listener;
         private CancellationTokenSource _cts;
         private int _port;
 
-        public LocalHttpRequestSource(RequestQueue queue, Func<McpSettings> settings)
+        public LocalHttpRequestSource(RequestQueue queue, Func<McpSettings> settings, CommandRegistry registry, McpClientTracker clients)
         {
             _queue = queue ?? throw new ArgumentNullException(nameof(queue));
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            _mcp = new McpProtocolHandler(queue, registry ?? throw new ArgumentNullException(nameof(registry)), settings, clients);
         }
 
         public bool IsRunning
@@ -114,14 +121,30 @@ namespace MCP.Transport
             }
         }
 
+        /// <summary>HTTP reply: status, optional JSON body, optional extra headers.</summary>
+        private sealed class Reply
+        {
+            public int Status = 200;
+            public object Body;
+            public readonly Dictionary<string, string> Headers = new Dictionary<string, string>();
+        }
+
         private async Task HandleAsync(HttpListenerContext ctx)
         {
             try
             {
                 var settings = _settings();
+
+                // DNS-rebinding protection required by the MCP spec: browsers send Origin, MCP clients don't.
+                if (!IsAllowedOrigin(ctx.Request.Headers["Origin"]))
+                {
+                    await WriteAsync(ctx, new Reply { Status = 403, Body = RpcError(null, McpErrorCodes.Unauthorized, "Origin not allowed.") }).ConfigureAwait(false);
+                    return;
+                }
+
                 if (!IsAuthorised(ctx.Request, settings))
                 {
-                    await WriteJsonAsync(ctx, 401, RpcError(null, McpErrorCodes.Unauthorized, "Missing or invalid X-MCP-Token header.")).ConfigureAwait(false);
+                    await WriteAsync(ctx, new Reply { Status = 401, Body = RpcError(null, McpErrorCodes.Unauthorized, "Missing or invalid X-MCP-Token header.") }).ConfigureAwait(false);
                     return;
                 }
 
@@ -129,25 +152,38 @@ namespace MCP.Transport
 
                 if (ctx.Request.HttpMethod == "GET" && path.EndsWith("/health"))
                 {
-                    await WriteJsonAsync(ctx, 200, new Dictionary<string, object>
+                    await WriteAsync(ctx, new Reply
                     {
-                        ["status"] = "ok",
-                        ["revit"] = RevitCompat.CompiledForRevit,
-                        ["runtime"] = RevitCompat.RuntimeDescription,
-                        ["pending"] = _queue.PendingCount
+                        Body = new Dictionary<string, object>
+                        {
+                            ["status"] = "ok",
+                            ["revit"] = RevitCompat.CompiledForRevit,
+                            ["runtime"] = RevitCompat.RuntimeDescription,
+                            ["pending"] = _queue.PendingCount,
+                            ["mcpProtocol"] = McpProtocolHandler.LatestProtocolVersion
+                        }
                     }).ConfigureAwait(false);
+                    return;
+                }
+
+                if (ctx.Request.HttpMethod == "DELETE")
+                {
+                    // MCP session termination – sessions hold no server state, so just acknowledge.
+                    await WriteAsync(ctx, new Reply { Status = 200 }).ConfigureAwait(false);
                     return;
                 }
 
                 if (ctx.Request.HttpMethod != "POST")
                 {
-                    await WriteJsonAsync(ctx, 405, RpcError(null, McpErrorCodes.InvalidRequest, "Use POST with a JSON-RPC body.")).ConfigureAwait(false);
+                    var reply = new Reply { Status = 405, Body = RpcError(null, McpErrorCodes.InvalidRequest, "Use POST with a JSON-RPC body.") };
+                    reply.Headers["Allow"] = "POST, DELETE";
+                    await WriteAsync(ctx, reply).ConfigureAwait(false);
                     return;
                 }
 
                 if (ctx.Request.ContentLength64 > MaxBodyBytes)
                 {
-                    await WriteJsonAsync(ctx, 413, RpcError(null, McpErrorCodes.InvalidRequest, "Request body too large.")).ConfigureAwait(false);
+                    await WriteAsync(ctx, new Reply { Status = 413, Body = RpcError(null, McpErrorCodes.InvalidRequest, "Request body too large.") }).ConfigureAwait(false);
                     return;
                 }
 
@@ -155,15 +191,14 @@ namespace MCP.Transport
                 using (var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8))
                     body = await reader.ReadToEndAsync().ConfigureAwait(false);
 
-                var payload = await ProcessBodyAsync(body, settings).ConfigureAwait(false);
-                await WriteJsonAsync(ctx, 200, payload).ConfigureAwait(false);
+                await WriteAsync(ctx, await ProcessBodyAsync(body, settings).ConfigureAwait(false)).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
                 Logger.Error("HTTP request handling failed.", ex);
                 try
                 {
-                    await WriteJsonAsync(ctx, 500, RpcError(null, McpErrorCodes.InternalError, ex.Message)).ConfigureAwait(false);
+                    await WriteAsync(ctx, new Reply { Status = 500, Body = RpcError(null, McpErrorCodes.InternalError, ex.Message) }).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -172,7 +207,7 @@ namespace MCP.Transport
             }
         }
 
-        private async Task<object> ProcessBodyAsync(string body, McpSettings settings)
+        private async Task<Reply> ProcessBodyAsync(string body, McpSettings settings)
         {
             JsonElement root;
             try
@@ -181,27 +216,66 @@ namespace MCP.Transport
             }
             catch (JsonException ex)
             {
-                return RpcError(null, McpErrorCodes.ParseError, "Invalid JSON: " + ex.Message);
+                return new Reply { Status = 400, Body = RpcError(null, McpErrorCodes.ParseError, "Invalid JSON: " + ex.Message) };
             }
 
+            var reply = new Reply();
+
+            // JSON-RPC batch (allowed by MCP 2025-03-26 clients): process each, answer the non-notifications.
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                var answers = new List<object>();
+                foreach (var item in root.EnumerateArray())
+                {
+                    var answer = await ProcessMessageAsync(item, settings, reply).ConfigureAwait(false);
+                    if (answer != null) answers.Add(answer);
+                }
+                if (answers.Count == 0) reply.Status = 202;
+                else reply.Body = answers;
+                return reply;
+            }
+
+            var single = await ProcessMessageAsync(root, settings, reply).ConfigureAwait(false);
+            if (single == null) reply.Status = 202; // notification: accepted, no body
+            else reply.Body = single;
+            return reply;
+        }
+
+        /// <summary>Handles one JSON-RPC message; returns null for notifications.</summary>
+        private async Task<object> ProcessMessageAsync(JsonElement root, McpSettings settings, Reply reply)
+        {
             if (root.ValueKind != JsonValueKind.Object)
                 return RpcError(null, McpErrorCodes.InvalidRequest, "Body must be a JSON-RPC request object.");
 
             object id = null;
-            if (root.TryGetProperty("id", out var idEl)) id = ReadId(idEl);
+            var hasId = root.TryGetProperty("id", out var idEl);
+            if (hasId) id = ReadId(idEl);
 
             // Accept both "method" (JSON-RPC) and "command" (friendlier alias).
             string method = null;
             if (root.TryGetProperty("method", out var m) && m.ValueKind == JsonValueKind.String) method = m.GetString();
             else if (root.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String) method = c.GetString();
+
             if (string.IsNullOrWhiteSpace(method))
+            {
+                // A JSON-RPC response sent by a client (e.g. to a server request) – nothing to do.
+                if (root.TryGetProperty("result", out _) || root.TryGetProperty("error", out _)) return null;
                 return RpcError(id, McpErrorCodes.InvalidRequest, "Missing 'method'.");
+            }
 
             root.TryGetProperty("params", out var parameters);
             if (parameters.ValueKind != JsonValueKind.Undefined && parameters.ValueKind != JsonValueKind.Object &&
                 parameters.ValueKind != JsonValueKind.Null)
                 return RpcError(id, McpErrorCodes.InvalidParams, "'params' must be an object.");
 
+            // ── MCP protocol ──
+            if (McpProtocolHandler.IsProtocolMethod(method))
+            {
+                return await _mcp.HandleAsync(method, id, !hasId, parameters.ValueKind == JsonValueKind.Object ? parameters : default,
+                    session => reply.Headers["Mcp-Session-Id"] = session).ConfigureAwait(false);
+            }
+
+            // ── Direct command call ──
             var request = new McpRequest(method, parameters.ValueKind == JsonValueKind.Object ? parameters : default, id, "http");
             var timeout = TimeSpan.FromSeconds(settings.RequestTimeoutSeconds);
 
@@ -216,6 +290,13 @@ namespace MCP.Transport
             }
 
             return ToRpc(await work.ConfigureAwait(false));
+        }
+
+        private static bool IsAllowedOrigin(string origin)
+        {
+            if (string.IsNullOrEmpty(origin) || origin == "null") return true;
+            return Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                   (uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase));
         }
 
         private static bool IsAuthorised(HttpListenerRequest request, McpSettings settings)
@@ -250,10 +331,19 @@ namespace MCP.Transport
         private static Dictionary<string, object> RpcError(object id, int code, string message) =>
             ToRpc(McpResponse.Fail(id, code, message));
 
-        private static async Task WriteJsonAsync(HttpListenerContext ctx, int status, object payload)
+        private static async Task WriteAsync(HttpListenerContext ctx, Reply reply)
         {
-            var bytes = Encoding.UTF8.GetBytes(JsonCompat.Serialize(payload));
-            ctx.Response.StatusCode = status;
+            ctx.Response.StatusCode = reply.Status;
+            foreach (var header in reply.Headers) ctx.Response.Headers[header.Key] = header.Value;
+
+            if (reply.Body == null)
+            {
+                ctx.Response.ContentLength64 = 0;
+                ctx.Response.OutputStream.Close();
+                return;
+            }
+
+            var bytes = Encoding.UTF8.GetBytes(JsonCompat.Serialize(reply.Body));
             ctx.Response.ContentType = "application/json; charset=utf-8";
             ctx.Response.ContentLength64 = bytes.Length;
             await ctx.Response.OutputStream.WriteAsync(bytes, 0, bytes.Length).ConfigureAwait(false);

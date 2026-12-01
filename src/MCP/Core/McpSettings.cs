@@ -9,7 +9,7 @@ namespace MCP.Core
     /// User-editable settings persisted at %AppData%\MCP\settings.json.
     /// A default file is written on first run so users can discover the options.
     /// </summary>
-    public sealed class McpSettings
+    public sealed class McpSettings : IAssistantSettings
     {
         /// <summary>TCP port of the local HTTP endpoint (http://localhost:PORT/mcp/).</summary>
         public int Port { get; set; } = 48884;
@@ -31,6 +31,20 @@ namespace MCP.Core
 
         /// <summary>Maximum requests processed per ExternalEvent callback (keeps Revit's UI responsive).</summary>
         public int MaxRequestsPerCycle { get; set; } = 25;
+
+        // ───────────────────────────── LLM assistant ─────────────────────────────
+
+        /// <summary>Selected LLM provider id ("claude", "deepseek", "chatgpt").</summary>
+        public string SelectedLlm { get; set; } = "claude";
+
+        /// <summary>How Claude is used: "mcp" (Claude Desktop / Claude Code) or "chat" (type in Revit, API key).</summary>
+        public string ClaudeMode { get; set; } = "mcp";
+
+        /// <summary>Model used by the in-Revit chat.</summary>
+        public string ClaudeModel { get; set; } = "claude-opus-5-5";
+
+        /// <summary>Anthropic API key, DPAPI-encrypted for the current Windows user (base64). Never plain text.</summary>
+        public string ClaudeApiKeyProtected { get; set; }
 
         public static string SettingsPath { get; } =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MCP", "settings.json");
@@ -76,7 +90,20 @@ namespace MCP.Core
             if (MaxQueueLength < 1) MaxQueueLength = 500;
             if (MaxRequestsPerCycle < 1) MaxRequestsPerCycle = 25;
             if (string.IsNullOrWhiteSpace(DefaultUnits)) DefaultUnits = "mm";
+            if (string.IsNullOrWhiteSpace(SelectedLlm)) SelectedLlm = "claude";
+            if (ClaudeMode != "mcp" && ClaudeMode != "chat") ClaudeMode = "mcp";
+            if (string.IsNullOrWhiteSpace(ClaudeModel)) ClaudeModel = "claude-opus-5-5";
             return this;
         }
+    }
+
+    /// <summary>The subset of settings the Assistant ViewModel reads and writes (keeps it testable).</summary>
+    public interface IAssistantSettings
+    {
+        string SelectedLlm { get; set; }
+        string ClaudeMode { get; set; }
+        string ClaudeModel { get; set; }
+        string AuthToken { get; }
+        void Save();
     }
 }
