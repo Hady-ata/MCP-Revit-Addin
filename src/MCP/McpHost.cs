@@ -11,7 +11,7 @@ namespace MCP
     /// the few places Revit instantiates for us (IExternalCommand ribbon buttons) which cannot receive
     /// constructor arguments.
     ///
-    ///   ┌──────────────────── McpHost ─────────────────────┐
+    ///   ┌──────────────────── McpHost ──────────────────────┐
     ///   │ McpSettings                                       │
     ///   │ CommandRegistry ──▶ CommandDispatcher             │
     ///   │ RequestQueue ◀── LocalHttpRequestSource (bg)      │
