@@ -159,12 +159,28 @@
                       GlobalPropertiesToRemove="Platform" />
   </ItemGroup>
 
-  <Target Name="CopyCompanion" AfterTargets="Build">
+  <PropertyGroup>
+    <CompanionProject>$(MSBuildThisFileDirectory)..\MCP.Companion\MCP.Companion.csproj</CompanionProject>
+    <CompanionOutDir>$(MSBuildThisFileDirectory)..\MCP.Companion\bin\out\net48\</CompanionOutDir>
+  </PropertyGroup>
+
+  <Target Name="CopyCompanion" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <!-- Visual Studio does not build project references itself (the solution does). If only this project
+         was built, or the solution entry is missing, build the companion here. -->
+    <MSBuild Projects="$(CompanionProject)" Targets="Restore" Properties="Configuration=$(Configuration);TargetFramework=net48"
+             Condition="!Exists('$(CompanionOutDir)MCP.Companion.exe')" />
+    <MSBuild Projects="$(CompanionProject)" Targets="Build" Properties="Configuration=$(Configuration);TargetFramework=net48"
+             Condition="!Exists('$(CompanionOutDir)MCP.Companion.exe')" />
+
+    <Error Condition="!Exists('$(CompanionOutDir)MCP.Companion.exe')"
+           Text="MCP.Companion.exe was not built ($(CompanionOutDir)). Build src\MCP.Companion\MCP.Companion.csproj, then rebuild MCP." />
+
     <ItemGroup>
-      <_CompanionFile Include="..\MCP.Companion\bin\out\net48\**\*.*" Exclude="..\MCP.Companion\bin\out\net48\**\*.pdb" Condition="!$(Configuration.StartsWith('Debug'))" />
-      <_CompanionFile Include="..\MCP.Companion\bin\out\net48\**\*.*" Condition="$(Configuration.StartsWith('Debug'))" />
+      <_CompanionFile Include="$(CompanionOutDir)**\*.*" Exclude="$(CompanionOutDir)**\*.pdb" Condition="!$(Configuration.StartsWith('Debug'))" />
+      <_CompanionFile Include="$(CompanionOutDir)**\*.*" Condition="$(Configuration.StartsWith('Debug'))" />
     </ItemGroup>
     <Copy SourceFiles="@(_CompanionFile)" DestinationFiles="@(_CompanionFile->'$(TargetDir)Companion\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="MCP: companion copied to $(TargetDir)Companion\MCP.Companion.exe" />
   </Target>
 
   <!-- ── Revit registration ─────────────────────────────────────────────────
