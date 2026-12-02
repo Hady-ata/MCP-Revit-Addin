@@ -31,6 +31,23 @@ with Ctrl+Z. Keep Revit open with the endpoint running (**Start**).
 2. Quit Claude Desktop completely, including from the system tray, then start it again.
 3. Ask Claude to model something. The Revit tools appear in the chat's tools menu.
 
+If Claude shows the tools but calling them fails, click **Test connection** in the Assistant tab. It runs exactly
+what Claude Desktop runs and shows which step fails:
+
+1. Claude Desktop config.
+2. Connect to endpoint.
+3. List Revit tools.
+4. Run a tool in Revit.
+
+Logs: `%APPDATA%\Claude\logs\mcp-server-revit.log` (Claude Desktop), `%AppData%\MCP\logs\companion-<date>.log`
+and `%AppData%\MCP\logs\mcp-<date>.log` (add-in).
+
+While Revit is in the background, it only runs queued work after its window receives a message. The add-in posts a
+`WM_NULL` message to Revit's main window after each request so calls from Claude run straight away
+(`Core/RevitWakeUp.cs`). A request still waits while Revit shows a modal dialog or is in an edit mode, such as a
+sketch or an in-place family. It fails after `requestTimeoutSeconds` (default 50 s, below Claude Desktop's own
+time limit).
+
 Claude Desktop starts local MCP servers as processes, so the entry runs `Companion\MCP.Companion.exe bridge`. That
 program passes each MCP message between Claude Desktop and the endpoint. To set it up by hand, use **Copy config JSON**:
 
@@ -168,7 +185,7 @@ its `<Assembly>` path.
 {
   "port": 48884,
   "autoStart": true,
-  "requestTimeoutSeconds": 120,
+  "requestTimeoutSeconds": 50,
   "defaultUnits": "mm",
   "authToken": null,
   "maxQueueLength": 500,

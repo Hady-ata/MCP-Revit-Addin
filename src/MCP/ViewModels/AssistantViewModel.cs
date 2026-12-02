@@ -66,6 +66,8 @@ namespace MCP.ViewModels
             CopyClaudeCodeCommand = new RelayCommand(() => CopyToClipboard(ClaudeCodeCommand, "Claude Code command copied."));
             CopyDesktopConfigCommand = new RelayCommand(() => CopyToClipboard(ClaudeDesktopSnippet, "Claude Desktop configuration copied."));
             AddToClaudeDesktopCommand = new RelayCommand(AddToClaudeDesktop);
+            TestConnectionCommand = new AsyncRelayCommand(TestConnectionAsync, () => !IsTesting);
+            TestSteps = new ObservableCollection<ConnectionStepViewModel>();
             SaveApiKeyCommand = new RelayCommand(SaveApiKey, () => !string.IsNullOrWhiteSpace(ApiKeyInput));
             ChangeApiKeyCommand = new RelayCommand(() => IsEditingKey = true);
             ClearApiKeyCommand = new RelayCommand(ClearApiKey, () => HasApiKey);
@@ -149,6 +151,45 @@ namespace MCP.ViewModels
         public ICommand CopyClaudeCodeCommand { get; }
         public ICommand CopyDesktopConfigCommand { get; }
         public ICommand AddToClaudeDesktopCommand { get; }
+        public ICommand TestConnectionCommand { get; }
+
+        /// <summary>Results of the last connection test (one row per step).</summary>
+        public ObservableCollection<ConnectionStepViewModel> TestSteps { get; }
+
+        private bool _isTesting;
+        public bool IsTesting
+        {
+            get => _isTesting;
+            private set { if (SetProperty(ref _isTesting, value)) CommandManager.InvalidateRequerySuggested(); }
+        }
+
+        private string _testSummary;
+        public string TestSummary { get => _testSummary; private set => SetProperty(ref _testSummary, value); }
+
+        private async Task TestConnectionAsync()
+        {
+            IsTesting = true;
+            TestSteps.Clear();
+            TestSummary = "Testing the same path Claude Desktop uses… (the last step waits for Revit, up to the request timeout)";
+            try
+            {
+                var steps = await _setup.TestConnectionAsync();
+                foreach (var step in steps) TestSteps.Add(new ConnectionStepViewModel(step));
+
+                var failed = steps.FirstOrDefault(st => !st.Ok);
+                TestSummary = failed == null
+                    ? "Everything works. If Claude Desktop still fails, quit it completely (system tray) and start it again."
+                    : "Problem found at: " + failed.Name + ". See the details below.";
+            }
+            catch (Exception ex)
+            {
+                TestSummary = "The test could not run: " + ex.Message;
+            }
+            finally
+            {
+                IsTesting = false;
+            }
+        }
 
         private void AddToClaudeDesktop()
         {

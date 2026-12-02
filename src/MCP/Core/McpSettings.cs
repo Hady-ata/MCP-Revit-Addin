@@ -17,8 +17,11 @@ namespace MCP.Core
         /// <summary>Start listening as soon as Revit starts.</summary>
         public bool AutoStart { get; set; } = true;
 
-        /// <summary>How long a client waits for Revit to process a request (Revit may be busy / modal).</summary>
-        public int RequestTimeoutSeconds { get; set; } = 120;
+        /// <summary>
+        /// How long a request may wait for Revit (busy / modal dialog). Kept below Claude Desktop's own
+        /// ~60 s tool timeout so Claude receives Revit's explanation instead of a generic timeout.
+        /// </summary>
+        public int RequestTimeoutSeconds { get; set; } = 50;
 
         /// <summary>Default length unit when a request has no "units" parameter.</summary>
         public string DefaultUnits { get; set; } = "mm";
@@ -87,6 +90,8 @@ namespace MCP.Core
         {
             if (Port < 1024 || Port > 65535) Port = 48884;
             if (RequestTimeoutSeconds < 5) RequestTimeoutSeconds = 5;
+            // Migrate the old default (120 s), which outlived Claude Desktop's own tool timeout.
+            if (RequestTimeoutSeconds == 120) RequestTimeoutSeconds = 50;
             if (MaxQueueLength < 1) MaxQueueLength = 500;
             if (MaxRequestsPerCycle < 1) MaxRequestsPerCycle = 25;
             if (string.IsNullOrWhiteSpace(DefaultUnits)) DefaultUnits = "mm";

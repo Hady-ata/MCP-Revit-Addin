@@ -24,8 +24,9 @@ namespace MCP.Companion
         {
             _url = new Uri(url);
             _token = Environment.GetEnvironmentVariable("MCP_TOKEN");
+            // Never route localhost through a company proxy (system/WinINET proxy settings are ignored).
             // Revit may queue a call while busy; the add-in times out on its own (RequestTimeoutSeconds).
-            _http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            _http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromMinutes(10) };
         }
 
         public Uri Url => _url;

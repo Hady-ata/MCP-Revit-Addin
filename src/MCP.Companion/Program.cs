@@ -11,6 +11,8 @@ namespace MCP.Companion
     ///       stdio MCP server for Claude Desktop (forwards to the Revit add-in).
     ///   MCP.Companion.exe chat [--url ...] [--model claude-opus-5-5] [--parent-pid N]
     ///       Claude chat agent driven by the add-in over stdin/stdout (needs ANTHROPIC_API_KEY).
+    ///   MCP.Companion.exe diagnose [--url ...]
+    ///       Connection test used by the add-in's "Test connection" button (one JSON line per step).
     /// Environment: MCP_TOKEN (optional X-MCP-Token for the endpoint).
     /// </summary>
     internal static class Program
@@ -33,8 +35,10 @@ namespace MCP.Companion
                         return await StdioBridge.RunAsync(url).ConfigureAwait(false);
                     case "chat":
                         return await ChatAgent.RunAsync(url, model).ConfigureAwait(false);
+                    case "diagnose":
+                        return await Diagnostics.RunAsync(url).ConfigureAwait(false);
                     default:
-                        Console.Error.WriteLine("Usage: MCP.Companion.exe bridge|chat [--url URL] [--model MODEL] [--parent-pid PID]");
+                        Console.Error.WriteLine("Usage: MCP.Companion.exe bridge|chat|diagnose [--url URL] [--model MODEL] [--parent-pid PID]");
                         return 1;
                 }
             }

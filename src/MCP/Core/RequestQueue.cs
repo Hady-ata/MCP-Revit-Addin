@@ -28,6 +28,7 @@ namespace MCP.Core
         private readonly ConcurrentQueue<McpRequest> _queue = new ConcurrentQueue<McpRequest>();
         private readonly Func<int> _maxLength;
         private ExternalEvent _externalEvent;
+        private RevitWakeUp _wakeUp;
         private volatile bool _closed;
 
         public RequestQueue(Func<int> maxLength)
@@ -42,6 +43,9 @@ namespace MCP.Core
 
         /// <summary>Wires the ExternalEvent. Must be created on Revit's main thread (OnStartup).</summary>
         public void Attach(ExternalEvent externalEvent) => _externalEvent = externalEvent;
+
+        /// <summary>Wakes Revit's message loop after each Raise so background requests run promptly.</summary>
+        public void AttachWakeUp(IntPtr revitMainWindow) => _wakeUp = new RevitWakeUp(revitMainWindow, () => _queue.Count);
 
         /// <summary>
         /// Enqueues a request and returns a task that completes with its response. The task never
@@ -69,6 +73,9 @@ namespace MCP.Core
                 Logger.Warn($"ExternalEvent.Raise returned {raise}; request {request.Method} stays queued.");
             }
 
+            // Revit only runs raised events when its message loop wakes up – nudge it (see RevitWakeUp).
+            _wakeUp?.Nudge();
+
             return request.Completion.Task;
         }
 
@@ -83,12 +90,17 @@ namespace MCP.Core
             return ok;
         }
 
-        internal void RaiseAgain() => _externalEvent?.Raise();
+        internal void RaiseAgain()
+        {
+            _externalEvent?.Raise();
+            _wakeUp?.Nudge();
+        }
 
         /// <summary>Stops accepting work and fails everything still queued (Revit is closing).</summary>
         public void Close()
         {
             _closed = true;
+            _wakeUp?.Dispose();
             while (_queue.TryDequeue(out var pending))
                 pending.Cancel("Revit is shutting down.");
             PendingCountChanged?.Invoke(this, EventArgs.Empty);

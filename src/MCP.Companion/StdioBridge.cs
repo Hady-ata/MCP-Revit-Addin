@@ -103,9 +103,12 @@ namespace MCP.Companion
                 return;
             }
 
+            var method = MethodOf(message);
+            var started = DateTime.UtcNow;
             try
             {
                 var (status, body) = await client.SendRawAsync(message).ConfigureAwait(false);
+                Log($"{method} → HTTP {status} in {(DateTime.UtcNow - started).TotalMilliseconds:0} ms{ErrorSummary(body)}");
                 if (string.IsNullOrWhiteSpace(body))
                 {
                     if (hasId) Write(stdout, ErrorJson(id, -32603, $"Revit returned HTTP {status} without a body."));
@@ -125,6 +128,53 @@ namespace MCP.Companion
             }
         }
 
+        private static string MethodOf(string message)
+        {
+            try
+            {
+                using (var doc = JsonDocument.Parse(message))
+                {
+                    var root = doc.RootElement;
+                    var method = root.TryGetProperty("method", out var m) ? m.GetString() : "(response)";
+                    if (method == "tools/call" && root.TryGetProperty("params", out var p) && p.TryGetProperty("name", out var n))
+                        method += " " + n.GetString();
+                    return method;
+                }
+            }
+            catch (Exception)
+            {
+                return "(unparsed)";
+            }
+        }
+
+        /// <summary>Short error note for the log ("isError" tool results and JSON-RPC errors).</summary>
+        private static string ErrorSummary(string body)
+        {
+            if (string.IsNullOrWhiteSpace(body)) return string.Empty;
+            try
+            {
+                using (var doc = JsonDocument.Parse(body))
+                {
+                    var root = doc.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object) return string.Empty;
+                    if (root.TryGetProperty("error", out var e) && e.TryGetProperty("message", out var em))
+                        return " – error: " + em.GetString();
+                    if (root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.Object &&
+                        r.TryGetProperty("isError", out var ie) && ie.ValueKind == JsonValueKind.True &&
+                        r.TryGetProperty("content", out var c) && c.GetArrayLength() > 0 && c[0].TryGetProperty("text", out var t))
+                    {
+                        var text = t.GetString() ?? string.Empty;
+                        return " – tool error: " + (text.Length > 300 ? text.Substring(0, 300) + "…" : text);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // ignore
+            }
+            return string.Empty;
+        }
+
         private static string ErrorJson(JsonElement? id, int code, string message) =>
             JsonSerializer.Serialize(new { jsonrpc = "2.0", id = id.HasValue ? (object)id.Value : null, error = new { code, message } });
 
@@ -133,6 +183,22 @@ namespace MCP.Companion
             lock (WriteGate) stdout.WriteLine(line);
         }
 
-        internal static void Log(string message) => Console.Error.WriteLine($"[MCP.Companion] {message}");
+        /// <summary>stderr (Claude Desktop's mcp-server-revit.log) + %AppData%\MCP\logs\companion-YYYYMMDD.log.</summary>
+        internal static void Log(string message)
+        {
+            Console.Error.WriteLine($"[MCP.Companion] {message}");
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MCP", "logs");
+                Directory.CreateDirectory(dir);
+                lock (WriteGate)
+                    File.AppendAllText(Path.Combine(dir, $"companion-{DateTime.Now:yyyyMMdd}.log"),
+                        $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [pid {System.Diagnostics.Process.GetCurrentProcess().Id}] {message}{Environment.NewLine}");
+            }
+            catch (Exception)
+            {
+                // logging must never break the bridge
+            }
+        }
     }
 }

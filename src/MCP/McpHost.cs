@@ -61,6 +61,7 @@ namespace MCP
             var handler = new McpExternalEventHandler(Queue, Dispatcher, RequestLog, () => Settings.MaxRequestsPerCycle);
             _externalEvent = ExternalEvent.Create(handler);
             Queue.Attach(_externalEvent);
+            Queue.AttachWakeUp(application.MainWindowHandle);
 
             Clients = new McpClientTracker();
             _http = new LocalHttpRequestSource(Queue, () => Settings, Registry, Clients);

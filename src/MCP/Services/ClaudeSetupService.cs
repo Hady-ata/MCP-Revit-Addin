@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
 using System.Text.Json.Nodes;
 using MCP.Core;
 
@@ -26,6 +30,21 @@ namespace MCP.Services
 
         /// <summary>Adds/updates the "revit" server in Claude Desktop's config (backup kept). Returns the files written.</summary>
         IReadOnlyList<string> AddToClaudeDesktop();
+
+        /// <summary>
+        /// Runs the same path Claude Desktop uses (MCP.Companion.exe → endpoint → Revit main thread) and checks
+        /// Claude Desktop's configuration. Never throws; failures are reported as steps.
+        /// </summary>
+        Task<IReadOnlyList<ConnectionStep>> TestConnectionAsync();
+    }
+
+    /// <summary>One line of the connection test.</summary>
+    public sealed class ConnectionStep
+    {
+        public string Name { get; set; }
+        public bool Ok { get; set; }
+        public long Ms { get; set; }
+        public string Detail { get; set; }
     }
 
     public sealed class ClaudeSetupService : IClaudeSetupService
@@ -126,6 +145,115 @@ namespace MCP.Services
                 Logger.Info("Claude Desktop config updated: " + path);
             }
             return written;
+        }
+
+        public async Task<IReadOnlyList<ConnectionStep>> TestConnectionAsync()
+        {
+            var steps = new List<ConnectionStep> { CheckDesktopConfig() };
+
+            if (!CompanionExists)
+            {
+                steps.Add(new ConnectionStep { Name = "Companion", Ok = false, Detail = "Not found: " + CompanionPath + ". Rebuild the solution." });
+                return steps;
+            }
+
+            try
+            {
+                var start = new ProcessStartInfo
+                {
+                    FileName = CompanionPath,
+                    Arguments = $"diagnose --url \"{_endpoint()}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    WorkingDirectory = Path.GetDirectoryName(CompanionPath)
+                };
+                if (!string.IsNullOrEmpty(Token)) start.EnvironmentVariables["MCP_TOKEN"] = Token;
+
+                using (var process = Process.Start(start))
+                {
+                    // Read on a worker thread: the Revit main thread must stay free to run the tools/call step.
+                    var output = await Task.Run(() => process.StandardOutput.ReadToEnd()).ConfigureAwait(true);
+                    await Task.Run(() => process.WaitForExit(5000)).ConfigureAwait(true);
+
+                    foreach (var line in output.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        try
+                        {
+                            using (var doc = JsonDocument.Parse(line))
+                            {
+                                var r = doc.RootElement;
+                                steps.Add(new ConnectionStep
+                                {
+                                    Name = Describe(r.GetProperty("step").GetString()),
+                                    Ok = r.GetProperty("ok").GetBoolean(),
+                                    Ms = r.GetProperty("ms").GetInt64(),
+                                    Detail = r.GetProperty("detail").GetString()
+                                });
+                            }
+                        }
+                        catch (JsonException)
+                        {
+                            // ignore non-JSON output
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                steps.Add(new ConnectionStep { Name = "Companion", Ok = false, Detail = "Could not start MCP.Companion.exe: " + ex.Message });
+            }
+
+            foreach (var step in steps) Logger.Info($"Connection test – {step.Name}: {(step.Ok ? "OK" : "FAILED")} ({step.Ms} ms) {step.Detail}");
+            return steps;
+        }
+
+        private static string Describe(string step)
+        {
+            switch (step)
+            {
+                case "initialize": return "Connect to endpoint";
+                case "tools/list": return "List Revit tools";
+                case "tools/call": return "Run a tool in Revit";
+                default: return step;
+            }
+        }
+
+        /// <summary>Does Claude Desktop's config launch the companion of THIS add-in build?</summary>
+        private ConnectionStep CheckDesktopConfig()
+        {
+            var step = new ConnectionStep { Name = "Claude Desktop config" };
+            try
+            {
+                foreach (var path in ClaudeDesktopConfigPaths.Where(File.Exists))
+                {
+                    var command = (JsonNode.Parse(File.ReadAllText(path)) as JsonObject)?["mcpServers"]?[ServerName]?["command"]?.GetValue<string>();
+                    if (command == null) continue;
+
+                    if (!File.Exists(command))
+                    {
+                        step.Detail = $"\"revit\" points at a missing file: {command}. Click Add to Claude Desktop.";
+                        return step;
+                    }
+                    if (!string.Equals(Path.GetFullPath(command), Path.GetFullPath(CompanionPath), StringComparison.OrdinalIgnoreCase))
+                    {
+                        step.Ok = true;
+                        step.Detail = $"Uses {command} (another build than this Revit session; it still works while it exists). Click Add to Claude Desktop to switch.";
+                        return step;
+                    }
+                    step.Ok = true;
+                    step.Detail = "\"revit\" server configured in " + path + ". Restart Claude Desktop after changes.";
+                    return step;
+                }
+                step.Detail = "No \"revit\" server in Claude Desktop's config. Click Add to Claude Desktop.";
+            }
+            catch (Exception ex)
+            {
+                step.Detail = "Could not read Claude Desktop's config: " + ex.Message;
+            }
+            return step;
         }
 
         private JsonObject ServerEntry()
