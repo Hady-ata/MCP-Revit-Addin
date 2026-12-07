@@ -1,8 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Transport;
+using MCP.Core.Server;
 
 namespace MCP.Services
 {

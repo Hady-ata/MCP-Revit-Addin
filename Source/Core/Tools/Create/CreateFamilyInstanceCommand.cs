@@ -4,9 +4,9 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Create
+namespace MCP.Core.Tools.Create
 {
     /// <summary>
     /// create_family_instance – the generic "place any loadable family" command.

@@ -2,7 +2,7 @@ using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 
-namespace MCP.Views
+namespace MCP.UI
 {
     /// <summary>
     /// PasswordBox.Password is not a dependency property, so it can't be bound directly. This attached

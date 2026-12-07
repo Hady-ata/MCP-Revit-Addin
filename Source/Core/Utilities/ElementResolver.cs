@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
 
-namespace MCP.Utilities
+namespace MCP.Core.Utilities
 {
     /// <summary>
     /// Resolves the "things" commands need (levels, types, family symbols, views, categories) from

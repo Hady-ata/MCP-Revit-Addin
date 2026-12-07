@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Modify
+namespace MCP.Core.Tools.Modify
 {
     /// <summary>delete_elements – Example: {"elementIds":[1,2,3]}</summary>
     public sealed class DeleteElementsCommand : ModelCommandBase

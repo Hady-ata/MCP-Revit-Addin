@@ -6,10 +6,10 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
 
-namespace MCP.Transport
+namespace MCP.Core.Server
 {
     /// <summary>
     /// Local transport: a JSON-RPC 2.0 endpoint on http://localhost:PORT/mcp/ (loopback only) that speaks
@@ -44,7 +44,7 @@ namespace MCP.Transport
         {
             _queue = queue ?? throw new ArgumentNullException(nameof(queue));
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-            _mcp = new McpProtocolHandler(queue, registry ?? throw new ArgumentNullException(nameof(registry)), settings, clients);
+            _mcp = new McpProtocolHandler(queue, registry ?? throw new ArgumentNullException(nameof(registry)), settings, clients, () => Port);
         }
 
         public bool IsRunning
@@ -52,7 +52,13 @@ namespace MCP.Transport
             get { lock (_gate) return _listener != null && _listener.IsListening; }
         }
 
-        public string Endpoint => $"http://localhost:{(_port == 0 ? _settings().Port : _port)}/mcp/";
+        /// <summary>The port in use, which is not the configured one when another Revit session holds that.</summary>
+        public int Port => _port == 0 ? _settings().Port : _port;
+
+        public string Endpoint => $"http://localhost:{Port}/mcp/";
+
+        /// <summary>How many ports above the configured one are tried when it is taken.</summary>
+        private const int PortAttempts = 20;
 
         public void Start()
         {
@@ -60,12 +66,45 @@ namespace MCP.Transport
             {
                 if (_listener != null && _listener.IsListening) return;
 
-                _port = _settings().Port;
-                var listener = new HttpListener();
-                // "localhost" (not "+" or "*") → no URL ACL / admin rights needed, and only loopback
-                // connections are accepted.
-                listener.Prefixes.Add($"http://localhost:{_port}/mcp/");
-                listener.Start();
+                // Each Revit session needs its own port. The first session takes the configured one; a
+                // session that finds it taken moves up until one is free, and tells the others where it
+                // is through its instance file.
+                var first = _settings().Port;
+                HttpListener listener = null;
+                HttpListenerException taken = null;
+                for (var port = first; port < first + PortAttempts && port <= 65535; port++)
+                {
+                    var candidate = new HttpListener();
+                    // "localhost" (not "+" or "*") → no URL ACL / admin rights needed, and only loopback
+                    // connections are accepted.
+                    candidate.Prefixes.Add($"http://localhost:{port}/mcp/");
+                    candidate.Prefixes.Add($"http://localhost:{port}/sandbox/");
+                    try
+                    {
+                        candidate.Start();
+                        listener = candidate;
+                        _port = port;
+                        break;
+                    }
+                    catch (HttpListenerException ex)
+                    {
+                        taken = ex;
+                        candidate.Close();
+                    }
+                }
+
+                if (listener == null)
+                {
+                    _port = 0;
+                    throw new InvalidOperationException(
+                        $"No free port between {first} and {first + PortAttempts - 1} for the MCP endpoint. " +
+                        "Close Revit sessions that are no longer needed, or change Port in %AppData%\\MCP\\settings.json.", taken);
+                }
+
+                if (_port != first)
+                    Logger.Info($"Port {first} is used by another session; this session listens on {_port}.");
+                InstanceRegistry.Register(_port);
+                Sandbox.SandboxServer.BaseUrl = $"http://localhost:{_port}/sandbox/";
 
                 _listener = listener;
                 _cts = new CancellationTokenSource();
@@ -87,6 +126,8 @@ namespace MCP.Transport
                 }
                 finally
                 {
+                    InstanceRegistry.Unregister();
+                    Sandbox.SandboxServer.BaseUrl = null;
                     _listener = null;
                     _cts?.Dispose();
                     _cts = null;
@@ -142,6 +183,14 @@ namespace MCP.Transport
                     return;
                 }
 
+                // The sandbox viewer is a page in the user's browser, which cannot send the token header. It is
+                // loopback only, reads the sandbox scene and nothing of the model, and changes nothing.
+                if (Sandbox.SandboxServer.Owns(ctx.Request.Url.AbsolutePath))
+                {
+                    await Sandbox.SandboxServer.HandleAsync(ctx).ConfigureAwait(false);
+                    return;
+                }
+
                 if (!IsAuthorised(ctx.Request, settings))
                 {
                     await WriteAsync(ctx, new Reply { Status = 401, Body = RpcError(null, McpErrorCodes.Unauthorized, "Missing or invalid X-MCP-Token header.") }).ConfigureAwait(false);
@@ -160,6 +209,7 @@ namespace MCP.Transport
                             ["revit"] = RevitCompat.CompiledForRevit,
                             ["runtime"] = RevitCompat.RuntimeDescription,
                             ["pending"] = _queue.PendingCount,
+                            ["instance"] = SessionState.Describe(Port, selected: false),
                             ["mcpProtocol"] = McpProtocolHandler.LatestProtocolVersion
                         }
                     }).ConfigureAwait(false);

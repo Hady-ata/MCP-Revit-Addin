@@ -125,11 +125,27 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Source\Companion is its own project (MCP.Companion.exe); its files must not compile into MCP.dll. -->
+    <Compile Remove="Companion\**" />
+    <EmbeddedResource Remove="Companion\**" />
+    <None Remove="Companion\**" />
+    <Page Remove="Companion\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!--
-      UI images used through pack URIs (Resources/ATAResourceDictionary.xaml). Only the files the UI
+      UI images used through pack URIs (UI/McpConsoleWindow.xaml). Only the files the UI
       references are compiled in; other images in Resources/ (e.g. ATACover.png) stay out of the DLL.
     -->
+    <EmbeddedResource Include="Core\Sandbox\viewer.html" LogicalName="MCP.Sandbox.viewer.html" />
     <Resource Include="Resources\ATALogoFull.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Same MVVM library and version as the other ATA add-ins, so Revit loads one copy for all of them. -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <!-- Text extraction for read_pdf. Pure managed code. -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' != 'net48'">
@@ -143,6 +159,7 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Security" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
 
   <!-- ── Companion process (Claude Desktop stdio bridge + in-Revit chat agent) ─────────────
@@ -151,7 +168,7 @@
        System.Text.Json 10) never sit next to MCP.dll or load into Revit.
   -->
   <ItemGroup>
-    <ProjectReference Include="..\MCP.Companion\MCP.Companion.csproj"
+    <ProjectReference Include="Companion\MCP.Companion.csproj"
                       ReferenceOutputAssembly="false"
                       Private="false"
                       SkipGetTargetFrameworkProperties="true"
@@ -160,8 +177,8 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <CompanionProject>$(MSBuildThisFileDirectory)..\MCP.Companion\MCP.Companion.csproj</CompanionProject>
-    <CompanionOutDir>$(MSBuildThisFileDirectory)..\MCP.Companion\bin\out\net48\</CompanionOutDir>
+    <CompanionProject>$(MSBuildThisFileDirectory)Companion\MCP.Companion.csproj</CompanionProject>
+    <CompanionOutDir>$(MSBuildThisFileDirectory)Companion\bin\out\net48\</CompanionOutDir>
   </PropertyGroup>
 
   <Target Name="CopyCompanion" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -173,7 +190,7 @@
              Condition="!Exists('$(CompanionOutDir)MCP.Companion.exe')" />
 
     <Error Condition="!Exists('$(CompanionOutDir)MCP.Companion.exe')"
-           Text="MCP.Companion.exe was not built ($(CompanionOutDir)). Build src\MCP.Companion\MCP.Companion.csproj, then rebuild MCP." />
+           Text="MCP.Companion.exe was not built ($(CompanionOutDir)). Build Source\Companion\MCP.Companion.csproj, then rebuild MCP." />
 
     <ItemGroup>
       <_CompanionFile Include="$(CompanionOutDir)**\*.*" Exclude="$(CompanionOutDir)**\*.pdb" Condition="!$(Configuration.StartsWith('Debug'))" />
@@ -183,46 +200,25 @@
     <Message Importance="high" Text="MCP: companion copied to $(TargetDir)Companion\MCP.Companion.exe" />
   </Target>
 
-  <!-- ── Revit registration ─────────────────────────────────────────────────
-       Revit only loads add-ins listed in a .addin manifest inside
-       %AppData%\Autodesk\Revit\Addins\<year>\. After every DEBUG build on Windows this target writes
-       MCP.addin there, pointing at the DLL just built (bin\Debug.R2x\MCP.dll), so F5 / a restart of
-       Revit loads the debuggable build. Release builds do NOT touch the Revit Addins folder (otherwise
-       the last Release build would replace the Debug registration and Revit would load optimised code
-       while debugging); they only write MCP.addin next to the DLL for deployment.
-       Register a Release build:  dotnet build -c Release.R25 -p:RegisterAddin=true
-       Skip registration:         dotnet build -p:RegisterAddin=false
+  <!-- ── Deployment (ATA add-in pattern) ─────────────────────────────────────
+       After every build the output folder is copied to
+           %AppData%\Autodesk\Revit\Addins\<year>\MCP\
+       and ..\MCP.addin (which points at MCP\MCP.dll, relative to the Addins folder) is copied
+       beside it, so restarting Revit, or F5, loads the build just made, Debug or Release.
+       The copy fails while Revit has MCP.dll loaded: close Revit first, or build without deploying:
+           dotnet build -c Release.R25 -p:DeployToRevit=false
   -->
-  <PropertyGroup>
-    <RegisterAddin Condition="'$(RegisterAddin)' == '' And $(Configuration.StartsWith('Debug'))">true</RegisterAddin>
-    <RegisterAddin Condition="'$(RegisterAddin)' == ''">false</RegisterAddin>
-    <AddinClientId>a67af9ef-3428-4011-8b03-e3181a27e62f</AddinClientId>
-    <RevitAddinsFolder>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)</RevitAddinsFolder>
-  </PropertyGroup>
-
-  <Target Name="WriteRevitAddinManifest" AfterTargets="Build"
-          Condition="'$(OS)' == 'Windows_NT' And '$(DesignTimeBuild)' != 'true'">
+  <Target Name="DeployToRevitAddins" AfterTargets="CopyCompanion"
+          Condition="'$(DeployToRevit)' != 'false' And '$(OS)' == 'Windows_NT' And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <RevitAddinsDir>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)</RevitAddinsDir>
+    </PropertyGroup>
     <ItemGroup>
-      <_AddinLine Include="&lt;%3Fxml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;%3F&gt;" />
-      <_AddinLine Include="&lt;RevitAddIns&gt;" />
-      <_AddinLine Include="  &lt;AddIn Type=&quot;Application&quot;&gt;" />
-      <_AddinLine Include="    &lt;Name&gt;MCP&lt;/Name&gt;" />
-      <_AddinLine Include="    &lt;Assembly&gt;$(TargetPath)&lt;/Assembly&gt;" />
-      <_AddinLine Include="    &lt;FullClassName&gt;MCP.App&lt;/FullClassName&gt;" />
-      <_AddinLine Include="    &lt;ClientId&gt;$(AddinClientId)&lt;/ClientId&gt;" />
-      <_AddinLine Include="    &lt;VendorId&gt;ATA&lt;/VendorId&gt;" />
-      <_AddinLine Include="    &lt;VendorDescription&gt;ATA BIM Unit&lt;/VendorDescription&gt;" />
-      <_AddinLine Include="  &lt;/AddIn&gt;" />
-      <_AddinLine Include="&lt;/RevitAddIns&gt;" />
+      <DeployFiles Include="$(TargetDir)**\*.*" />
     </ItemGroup>
-    <WriteLinesToFile File="$(TargetDir)MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-    <MakeDir Directories="$(RevitAddinsFolder)" Condition="'$(RegisterAddin)' == 'true'" />
-    <WriteLinesToFile File="$(RevitAddinsFolder)\MCP.addin" Lines="@(_AddinLine)" Overwrite="true" WriteOnlyWhenDifferent="true"
-                      Condition="'$(RegisterAddin)' == 'true'" />
-    <Message Importance="high" Condition="'$(RegisterAddin)' == 'true'"
-             Text="MCP registered for Revit $(RevitVersion): $(RevitAddinsFolder)\MCP.addin → $(TargetPath)" />
-    <Message Importance="high" Condition="'$(RegisterAddin)' != 'true'"
-             Text="MCP: $(Configuration) build is not registered with Revit (Debug builds are). Add -p:RegisterAddin=true to register it." />
+    <Copy SourceFiles="@(DeployFiles)" DestinationFiles="@(DeployFiles->'$(RevitAddinsDir)\MCP\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\MCP.addin" DestinationFolder="$(RevitAddinsDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="MCP deployed for Revit $(RevitVersion): $(RevitAddinsDir)\MCP" />
   </Target>
 
 </Project>

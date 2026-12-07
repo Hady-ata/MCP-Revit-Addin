@@ -18,9 +18,16 @@ namespace MCP.Core
     /// </summary>
     public static class TransactionRunner
     {
-        public static T Run<T>(Document doc, string name, Func<T> work, IList<string> warnings)
+        /// <param name="preview">
+        /// True to run the change under <see cref="ChangePreview"/>: the user sees it coloured and
+        /// chooses Commit or Roll back. Ignored when a transaction is already open.
+        /// </param>
+        public static T Run<T>(Document doc, string name, Func<T> work, IList<string> warnings, bool preview = false)
         {
             if (doc == null) throw McpException.NoDocument();
+            if (preview && !doc.IsReadOnly && !doc.IsModifiable)
+                return ChangePreview.Run(doc, name, () => Run(doc, name, work, warnings, false));
+
             if (doc.IsReadOnly)
                 throw new McpException(McpErrorCodes.TransactionFailed, "The active document is read-only.");
             if (doc.IsModifiable)
@@ -62,8 +69,8 @@ namespace MCP.Core
             }
         }
 
-        public static void Run(Document doc, string name, Action work, IList<string> warnings) =>
-            Run<object>(doc, name, () => { work(); return null; }, warnings);
+        public static void Run(Document doc, string name, Action work, IList<string> warnings, bool preview = false) =>
+            Run<object>(doc, name, () => { work(); return null; }, warnings, preview);
 
         /// <summary>Attaches a <see cref="FailureCollector"/> to a transaction the caller owns.</summary>
         public static FailureCollector AttachCollector(Transaction tx)

@@ -2,9 +2,9 @@ namespace MCP.Services
 {
     /// <summary>
     /// Confirmation / information dialogs, abstracted so ViewModels never create windows themselves
-    /// (implemented by <see cref="MCP.Views.WpfUserPrompt"/>).
+    /// (implemented by <see cref="WpfDialogService"/>).
     /// </summary>
-    public interface IUserPrompt
+    public interface IDialogService
     {
         bool Confirm(string title, string message);
 

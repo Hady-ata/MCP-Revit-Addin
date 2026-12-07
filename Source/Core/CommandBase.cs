@@ -8,6 +8,11 @@ namespace MCP.Core
         public virtual string ExampleParams => "{}";
         public abstract string Category { get; }
         public abstract TransactionMode TransactionMode { get; }
+        public virtual object InputSchema => ToolSchema.Open;
+        public virtual bool Destructive => false;
+
+        /// <summary>Published as readOnlyHint. A tool that needs no transaction but still acts on Revit (selection, the open view) says false.</summary>
+        public virtual bool ReadOnly => TransactionMode == TransactionMode.None && !Destructive;
         public abstract object Execute(CommandContext context);
     }
 

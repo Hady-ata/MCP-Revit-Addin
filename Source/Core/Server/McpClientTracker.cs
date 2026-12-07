@@ -1,6 +1,6 @@
 using System;
 
-namespace MCP.Transport
+namespace MCP.Core.Server
 {
     /// <summary>Last MCP client that talked to the endpoint (shown in the console, e.g. "Claude Desktop").</summary>
     public sealed class McpClientInfo

@@ -4,9 +4,11 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Mvvm;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MCP.UI;
 using MCP.Services;
 
 namespace MCP.ViewModels
@@ -25,7 +27,7 @@ namespace MCP.ViewModels
     ///   * Commands  – catalog of every registered command (+ example params)
     ///   * Run       – execute any command from the UI through the same ExternalEvent queue
     /// </summary>
-    public sealed class McpConsoleViewModel : ObservableObject, IDisposable
+    public sealed class McpConsoleViewModel : ViewModelBase, IDisposable
     {
         private const int MaxLogRows = 500;
 
@@ -42,11 +44,13 @@ namespace MCP.ViewModels
         private string _runResult;
         private bool _runSucceeded;
         private bool _isBusy;
+        private readonly McpSettings _settings;
 
         public McpConsoleViewModel(IMcpServerService server, IRequestLogService log, ICommandCatalogService catalog,
-                                   AssistantViewModel assistant = null)
+                                   AssistantViewModel assistant = null, McpSettings settings = null)
         {
             Assistant = assistant;
+            _settings = settings;
             _server = server ?? throw new ArgumentNullException(nameof(server));
             _log = log ?? throw new ArgumentNullException(nameof(log));
             Catalog = new CommandCatalogViewModel(catalog ?? throw new ArgumentNullException(nameof(catalog)));
@@ -54,13 +58,13 @@ namespace MCP.ViewModels
             LogItems = new ObservableCollection<RequestLogItemViewModel>(
                 _log.Snapshot().Reverse().Take(MaxLogRows).Select(e => new RequestLogItemViewModel(e)));
 
-            StartCommand = new RelayCommand(() => _server.Start(), () => !IsRunning);
-            StopCommand = new RelayCommand(() => _server.Stop(), () => IsRunning);
-            ClearLogCommand = new RelayCommand(() => { _log.Clear(); LogItems.Clear(); }, () => LogItems.Count > 0);
-            UseExampleCommand = new RelayCommand(UseSelectedExample, () => Catalog.Selected != null);
-            RunCommand = new AsyncRelayCommand(RunAsync, () => !string.IsNullOrWhiteSpace(RunMethod));
-            CopyEndpointCommand = new RelayCommand(() => System.Windows.Clipboard.SetText(Endpoint ?? string.Empty));
-            RequestCloseCommand = new RelayCommand(() => CloseRequested?.Invoke(this, EventArgs.Empty));
+            StartCommand = Command(() => _server.Start(), () => !IsRunning);
+            StopCommand = Command(() => _server.Stop(), () => IsRunning);
+            ClearLogCommand = Command(() => { _log.Clear(); LogItems.Clear(); }, () => LogItems.Count > 0);
+            UseExampleCommand = Command(UseSelectedExample, () => Catalog.Selected != null);
+            RunCommand = AsyncCommand(RunAsync, () => !string.IsNullOrWhiteSpace(RunMethod));
+            CopyEndpointCommand = Command(() => System.Windows.Clipboard.SetText(Endpoint ?? string.Empty));
+            RequestCloseCommand = Command(() => CloseRequested?.Invoke(this, EventArgs.Empty));
 
             _server.StatusChanged += OnServerStatusChanged;
             _log.EntryAdded += OnEntryAdded;
@@ -73,6 +77,22 @@ namespace MCP.ViewModels
         public string Endpoint { get => _endpoint; private set => SetProperty(ref _endpoint, value); }
         public int PendingCount { get => _pending; private set => SetProperty(ref _pending, value); }
         public string StatusText { get => _statusText; private set => SetProperty(ref _statusText, value); }
+
+        /// <summary>
+        /// "Preview AI changes": every model change is shown coloured and waits for Commit or Roll back.
+        /// Only this checkbox changes it; no tool can.
+        /// </summary>
+        public bool PreviewChanges
+        {
+            get => _settings != null && _settings.PreviewChanges;
+            set
+            {
+                if (_settings == null || _settings.PreviewChanges == value) return;
+                _settings.PreviewChanges = value;
+                _settings.Save();
+                OnPropertyChanged();
+            }
+        }
 
         public ICommand StartCommand { get; }
         public ICommand StopCommand { get; }
@@ -176,6 +196,7 @@ namespace MCP.ViewModels
         {
             _server.StatusChanged -= OnServerStatusChanged;
             _log.EntryAdded -= OnEntryAdded;
+            ReleaseCommands();
             Assistant?.Dispose();
         }
     }

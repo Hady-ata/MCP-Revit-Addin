@@ -1,7 +1,7 @@
 using System;
 using Autodesk.Revit.DB;
 
-namespace MCP.Compat
+namespace MCP.Core.Compat
 {
     /// <summary>
     /// Single home for Revit-version differences. Everything else in the code base calls these

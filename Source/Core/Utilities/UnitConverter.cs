@@ -2,7 +2,7 @@ using System;
 using Autodesk.Revit.DB;
 using MCP.Core;
 
-namespace MCP.Utilities
+namespace MCP.Core.Utilities
 {
     /// <summary>
     /// Converts between the client's length unit and Revit internal units (decimal feet).

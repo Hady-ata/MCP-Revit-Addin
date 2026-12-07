@@ -1,15 +1,14 @@
 using System;
 using System.Windows;
-using MCP.Services;
 
-namespace MCP.Views
+namespace MCP.Services
 {
-    /// <summary>MessageBox-based <see cref="IUserPrompt"/>, owned by the console window.</summary>
-    public sealed class WpfUserPrompt : IUserPrompt
+    /// <summary>MessageBox-based <see cref="IDialogService"/>, owned by the console window.</summary>
+    public sealed class WpfDialogService : IDialogService
     {
         private readonly Func<Window> _owner;
 
-        public WpfUserPrompt(Func<Window> owner) => _owner = owner;
+        public WpfDialogService(Func<Window> owner) => _owner = owner;
 
         public bool Confirm(string title, string message) =>
             Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;

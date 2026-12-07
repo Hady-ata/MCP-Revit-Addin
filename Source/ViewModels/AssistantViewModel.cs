@@ -5,8 +5,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using MCP.Core;
-using MCP.Llm;
-using MCP.Mvvm;
+using MCP.Services.Llm;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MCP.UI;
 using MCP.Services;
 
 namespace MCP.ViewModels
@@ -18,10 +20,10 @@ namespace MCP.ViewModels
     ///   Claude modes    • MCP  – Claude Desktop / Claude Code connect to the add-in's MCP endpoint.
     ///                   • Chat – type in Revit; the Claude API runs the same tools (needs an API key).
     ///
-    /// No Revit API and no WPF controls here; dialogs go through <see cref="IUserPrompt"/>,
+    /// No Revit API and no WPF controls here; dialogs go through <see cref="IDialogService"/>,
     /// background events are marshalled with <see cref="UiDispatcher"/>.
     /// </summary>
-    public sealed class AssistantViewModel : ObservableObject, IDisposable
+    public sealed class AssistantViewModel : ViewModelBase, IDisposable
     {
         public const string ModeMcp = "mcp";
         public const string ModeChat = "chat";
@@ -30,7 +32,7 @@ namespace MCP.ViewModels
         private readonly ISecretStore _secrets;
         private readonly IClaudeSetupService _setup;
         private readonly IAssistantSettings _settings;
-        private readonly IUserPrompt _prompt;
+        private readonly IDialogService _prompt;
         private readonly Func<IChatAssistant> _assistantFactory;
         private readonly UiDispatcher _ui = new UiDispatcher();
 
@@ -47,7 +49,7 @@ namespace MCP.ViewModels
         private ChatItemViewModel _currentAssistantBubble;
 
         public AssistantViewModel(IMcpServerService server, ISecretStore secrets, IClaudeSetupService setup,
-                                  IAssistantSettings settings, IUserPrompt prompt, Func<IChatAssistant> assistantFactory)
+                                  IAssistantSettings settings, IDialogService prompt, Func<IChatAssistant> assistantFactory)
         {
             _server = server ?? throw new ArgumentNullException(nameof(server));
             _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
@@ -63,15 +65,15 @@ namespace MCP.ViewModels
 
             ChatItems = new ObservableCollection<ChatItemViewModel>();
 
-            CopyClaudeCodeCommand = new RelayCommand(() => CopyToClipboard(ClaudeCodeCommand, "Claude Code command copied."));
-            CopyDesktopConfigCommand = new RelayCommand(() => CopyToClipboard(ClaudeDesktopSnippet, "Claude Desktop configuration copied."));
-            AddToClaudeDesktopCommand = new RelayCommand(AddToClaudeDesktop);
-            SaveApiKeyCommand = new RelayCommand(SaveApiKey, () => !string.IsNullOrWhiteSpace(ApiKeyInput));
-            ChangeApiKeyCommand = new RelayCommand(() => IsEditingKey = true);
-            ClearApiKeyCommand = new RelayCommand(ClearApiKey, () => HasApiKey);
-            SendCommand = new AsyncRelayCommand(SendAsync, () => CanChat && !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput));
-            CancelCommand = new RelayCommand(() => _assistant?.Cancel(), () => IsChatBusy);
-            NewChatCommand = new RelayCommand(NewChat, () => !IsChatBusy);
+            CopyClaudeCodeCommand = Command(() => CopyToClipboard(ClaudeCodeCommand, "Claude Code command copied."));
+            CopyDesktopConfigCommand = Command(() => CopyToClipboard(ClaudeDesktopSnippet, "Claude Desktop configuration copied."));
+            AddToClaudeDesktopCommand = Command(AddToClaudeDesktop);
+            SaveApiKeyCommand = Command(SaveApiKey, () => !string.IsNullOrWhiteSpace(ApiKeyInput));
+            ChangeApiKeyCommand = Command(() => IsEditingKey = true);
+            ClearApiKeyCommand = Command(ClearApiKey, () => HasApiKey);
+            SendCommand = AsyncCommand(SendAsync, () => CanChat && !IsChatBusy && !string.IsNullOrWhiteSpace(ChatInput));
+            CancelCommand = Command(() => _assistant?.Cancel(), () => IsChatBusy);
+            NewChatCommand = Command(NewChat, () => !IsChatBusy);
 
             _server.StatusChanged += OnServerStatusChanged;
             RefreshConnection();
@@ -399,6 +401,7 @@ namespace MCP.ViewModels
 
         public void Dispose()
         {
+            ReleaseCommands();
             _server.StatusChanged -= OnServerStatusChanged;
             RestartAssistant();
         }

@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using MCP.Compat;
+using MCP.Core.Compat;
 
 namespace MCP.Core
 {
@@ -20,11 +20,36 @@ namespace MCP.Core
         /// <summary>How long a client waits for Revit to process a request (Revit may be busy / modal).</summary>
         public int RequestTimeoutSeconds { get; set; } = 120;
 
+        /// <summary>
+        /// Seconds a call waits for Revit to pick it up. After that Revit is reported as busy (a dialog,
+        /// an edit mode or another command is in the way) and the call is dropped unchanged.
+        /// </summary>
+        public int BusyWaitSeconds { get; set; } = 8;
+
+        /// <summary>
+        /// Seconds a call that Revit has started may run before it is handed back as a job
+        /// (status "running" with a jobId, read later with get_job_result).
+        /// </summary>
+        public int JobWaitSeconds { get; set; } = 30;
+
+        /// <summary>
+        /// Preview AI changes: every model change is shown coloured in Revit and waits for the user's
+        /// Commit or Roll back. Only the user switches this, in the console window.
+        /// </summary>
+        public bool PreviewChanges { get; set; }
+
         /// <summary>Default length unit when a request has no "units" parameter.</summary>
         public string DefaultUnits { get; set; } = "mm";
 
         /// <summary>Optional shared secret. When set, clients must send header "X-MCP-Token".</summary>
         public string AuthToken { get; set; }
+
+        /// <summary>
+        /// Folder of the shared library (search_online_library and its companions). Point every user at
+        /// the same network folder to share one library. Empty: %ProgramData%\MCP\SharedLibrary on this
+        /// computer. The MCP_SHARED_LIBRARY environment variable wins over this.
+        /// </summary>
+        public string SharedLibraryPath { get; set; }
 
         /// <summary>Maximum number of queued requests before the transport answers "busy".</summary>
         public int MaxQueueLength { get; set; } = 500;
@@ -87,6 +112,8 @@ namespace MCP.Core
         {
             if (Port < 1024 || Port > 65535) Port = 48884;
             if (RequestTimeoutSeconds < 5) RequestTimeoutSeconds = 5;
+            if (BusyWaitSeconds < 2) BusyWaitSeconds = 2;
+            if (JobWaitSeconds < 5) JobWaitSeconds = 5;
             if (MaxQueueLength < 1) MaxQueueLength = 500;
             if (MaxRequestsPerCycle < 1) MaxRequestsPerCycle = 25;
             if (string.IsNullOrWhiteSpace(DefaultUnits)) DefaultUnits = "mm";

@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Linq;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Export
+namespace MCP.Core.Tools.Export
 {
     /// <summary>Output location rules shared by export commands.</summary>
     internal static class ExportPaths

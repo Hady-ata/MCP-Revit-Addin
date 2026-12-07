@@ -4,10 +4,10 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
 
-namespace MCP.Llm
+namespace MCP.Services.Llm
 {
     /// <summary>
     /// Claude chat for "Type in Revit". The Claude API loop runs in MCP.Companion.exe (out of process,

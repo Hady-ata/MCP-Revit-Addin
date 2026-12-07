@@ -1,8 +1,7 @@
 using System;
 using Autodesk.Revit.UI;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Ribbon;
 
 namespace MCP
 {

@@ -1,4 +1,6 @@
-using MCP.Mvvm;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MCP.UI;
 
 namespace MCP.ViewModels
 {

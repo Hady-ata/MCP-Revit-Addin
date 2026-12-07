@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Modify
+namespace MCP.Core.Tools.Modify
 {
     /// <summary>move_elements – translate. Example: {"elementIds":[1,2],"vector":[1000,0,0]}</summary>
     public sealed class MoveElementsCommand : ModelCommandBase

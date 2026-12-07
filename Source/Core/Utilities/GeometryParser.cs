@@ -5,7 +5,7 @@ using System.Text.Json;
 using Autodesk.Revit.DB;
 using MCP.Core;
 
-namespace MCP.Utilities
+namespace MCP.Core.Utilities
 {
     /// <summary>
     /// Converts JSON geometry descriptions into Revit geometry (internal units).

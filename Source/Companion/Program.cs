@@ -7,10 +7,15 @@ namespace MCP.Companion
 {
     /// <summary>
     /// Usage:
-    ///   MCP.Companion.exe bridge [--url http://localhost:48884/mcp/]
-    ///       stdio MCP server for Claude Desktop (forwards to the Revit add-in).
+    ///   MCP.Companion.exe bridge
+    ///       stdio MCP server for Claude Desktop. Finds the Revit sessions that have the MCP connection
+    ///       started and sends each call to the selected one.
+    ///   MCP.Companion.exe bridge --url http://localhost:48884/mcp/
+    ///       Same, fixed to one endpoint.
     ///   MCP.Companion.exe chat [--url ...] [--model claude-opus-5-5] [--parent-pid N]
     ///       Claude chat agent driven by the add-in over stdin/stdout (needs ANTHROPIC_API_KEY).
+    ///   MCP.Companion.exe compile
+    ///       Compiles C# for execute_code and the command library: request on stdin, answer on stdout.
     /// Environment: MCP_TOKEN (optional X-MCP-Token for the endpoint).
     /// </summary>
     internal static class Program
@@ -20,8 +25,10 @@ namespace MCP.Companion
         private static async Task<int> Main(string[] args)
         {
             var mode = args.Length > 0 && !args[0].StartsWith("--", StringComparison.Ordinal) ? args[0].ToLowerInvariant() : "bridge";
-            var url = Option(args, "--url") ?? DefaultUrl;
+            var url = Option(args, "--url");
             var model = Option(args, "--model") ?? "claude-opus-5-5";
+
+            if (mode == "compile") return CodeCompiler.Run();
 
             if (int.TryParse(Option(args, "--parent-pid"), out var parentPid)) WatchParent(parentPid);
 
@@ -30,9 +37,10 @@ namespace MCP.Companion
                 switch (mode)
                 {
                     case "bridge":
+                        // No --url: route between every Revit session on this computer.
                         return await StdioBridge.RunAsync(url).ConfigureAwait(false);
                     case "chat":
-                        return await ChatAgent.RunAsync(url, model).ConfigureAwait(false);
+                        return await ChatAgent.RunAsync(url ?? DefaultUrl, model).ConfigureAwait(false);
                     default:
                         Console.Error.WriteLine("Usage: MCP.Companion.exe bridge|chat [--url URL] [--model MODEL] [--parent-pid PID]");
                         return 1;

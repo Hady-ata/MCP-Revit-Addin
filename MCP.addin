@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>MCP for Revit</Name>
+    <Assembly>MCP\MCP.dll</Assembly>
+    <AddInId>a67af9ef-3428-4011-8b03-e3181a27e62f</AddInId>
+    <FullClassName>MCP.App</FullClassName>
+    <VendorId>HADY</VendorId>
+    <VendorDescription>ATA BIM Unit - MCP server for Revit</VendorDescription>
+  </AddIn>
+</RevitAddIns>

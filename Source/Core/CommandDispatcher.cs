@@ -23,20 +23,26 @@ namespace MCP.Core
     {
         private readonly CommandRegistry _registry;
         private readonly Func<string> _defaultUnits;
+        private readonly Func<bool> _previewChanges;
 
-        public CommandDispatcher(CommandRegistry registry, Func<string> defaultUnits)
+        public CommandDispatcher(CommandRegistry registry, Func<string> defaultUnits, Func<bool> previewChanges = null)
         {
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _defaultUnits = defaultUnits ?? (() => "mm");
+            _previewChanges = previewChanges ?? (() => false);
         }
 
         public CommandRegistry Registry => _registry;
+
+        /// <summary>True while a request is being executed: model changes made now are the assistant's, not the user's.</summary>
+        public static bool Dispatching { get; private set; }
 
         public McpResponse Dispatch(UIApplication app, McpRequest request)
         {
             var sw = Stopwatch.StartNew();
             var warnings = new List<string>();
             McpResponse response;
+            Dispatching = true;
             try
             {
                 var context = new CommandContext(app, request.Params, _defaultUnits(), this, warnings, insideBatch: false);
@@ -47,6 +53,10 @@ namespace MCP.Core
             {
                 response = ToErrorResponse(request.Id, request.Method, ex);
                 if (warnings.Count > 0) response.Warnings = warnings;
+            }
+            finally
+            {
+                Dispatching = false;
             }
 
             response.DurationMs = Math.Round(sw.Elapsed.TotalMilliseconds, 1);
@@ -70,7 +80,7 @@ namespace MCP.Core
             {
                 case TransactionMode.Auto:
                     var name = (handler as ModelCommandBase)?.TransactionName ?? "MCP: " + handler.Name;
-                    return TransactionRunner.Run(context.Document, name, () => handler.Execute(context), context.Warnings);
+                    return RunInTransaction(context, name, () => handler.Execute(context));
 
                 case TransactionMode.Manual:
                 case TransactionMode.None:
@@ -78,6 +88,52 @@ namespace MCP.Core
                     return handler.Execute(context);
             }
         }
+
+        /// <summary>
+        /// Runs work as one undoable change, under 'Preview AI changes' when the user has it on. For
+        /// handlers that decide at run time whether they need a transaction (library commands).
+        /// </summary>
+        internal object RunInTransaction(CommandContext context, string name, Func<object> work)
+        {
+            // Steps of a batch are reviewed as one change by whoever owns the batch, not one by one.
+            var preview = _previewChanges() && !context.InsideBatch;
+            ChangePreview.Begin();
+            try
+            {
+                var result = TransactionRunner.Run(context.Document, name, work, context.Warnings, preview);
+                return ChangePreview.Decorate(result);
+            }
+            catch (PreviewRolledBackException rolledBack)
+            {
+                return ChangePreview.RolledBack(rolledBack.Outcome);
+            }
+        }
+
+        /// <summary>True when the user has 'Preview AI changes' on and this call is reviewed on its own.</summary>
+        internal bool PreviewWanted(CommandContext context) => _previewChanges() && !context.InsideBatch;
+
+        /// <summary>
+        /// Runs work that opens its own transactions (a workflow) as one reviewed change when 'Preview AI
+        /// changes' is on, else just runs it.
+        /// </summary>
+        internal object RunReviewed(CommandContext context, string name, Func<object> work)
+        {
+            if (!PreviewWanted(context) || context.Document.IsModifiable) return work();
+            ChangePreview.Begin();
+            try
+            {
+                return ChangePreview.Decorate(ChangePreview.Run(context.Document, name, work));
+            }
+            catch (PreviewRolledBackException rolledBack)
+            {
+                return ChangePreview.RolledBack(rolledBack.Outcome);
+            }
+        }
+
+        /// <summary>Runs one of the compiled built-in commands with its own JSON arguments, as a call of its own.</summary>
+        /// <param name="asStep">True when it is one step of a larger change (a workflow), which is reviewed as a whole.</param>
+        internal object ExecuteBuiltIn(string method, CommandContext context, JsonElement arguments, bool asStep = false) =>
+            ExecuteHandler(method, new CommandContext(context.UIApplication, arguments, context.DefaultUnits, this, context.Warnings, insideBatch: asStep));
 
         internal static McpResponse ToErrorResponse(object id, string method, Exception ex)
         {

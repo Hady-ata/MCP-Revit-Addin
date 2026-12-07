@@ -5,11 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Export
+namespace MCP.Core.Tools.Export
 {
     /// <summary>
     /// export_data – element data to JSON or CSV (read-only, no transaction).

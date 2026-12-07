@@ -133,7 +133,9 @@ namespace MCP.Services
             var entry = new JsonObject
             {
                 ["command"] = CompanionPath,
-                ["args"] = new JsonArray("bridge", "--url", _endpoint())
+                // No --url: the bridge finds the running Revit sessions itself, so the entry stays valid
+                // when a session ends up on another port.
+                ["args"] = new JsonArray("bridge")
             };
             if (!string.IsNullOrEmpty(Token)) entry["env"] = new JsonObject { ["MCP_TOKEN"] = Token };
             return entry;

@@ -5,10 +5,10 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
 
-namespace MCP.Commands.Batch
+namespace MCP.Core.Tools.Batch
 {
     /// <summary>
     /// batch – runs an ordered list of commands as ONE undoable operation.

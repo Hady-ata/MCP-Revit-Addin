@@ -50,6 +50,39 @@ namespace MCP.Core
 
         public TaskCompletionSource<McpResponse> Completion { get; }
 
+        private readonly TaskCompletionSource<bool> _started =
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>
+        /// Completes when Revit picks the request up on its main thread. While it is pending, Revit has
+        /// not become idle since the request was queued: a dialog, an edit mode or another command is in the way.
+        /// </summary>
+        public Task Started => _started.Task;
+
+        // 0 = queued, 1 = picked up by Revit, 2 = withdrawn before Revit picked it up.
+        private int _state;
+
+        /// <summary>Called on Revit's main thread. False when the request was withdrawn first: skip it.</summary>
+        internal bool MarkStarted()
+        {
+            if (Interlocked.CompareExchange(ref _state, 1, 0) != 0) return false;
+            _started.TrySetResult(true);
+            return true;
+        }
+
+        /// <summary>
+        /// Takes the request back if Revit has not picked it up yet. True means it will never run, so
+        /// the caller may say that nothing was changed. False means it is running or has finished.
+        /// </summary>
+        public bool TryWithdraw(string reason)
+        {
+            if (Interlocked.CompareExchange(ref _state, 2, 0) != 0) return false;
+            Interlocked.Exchange(ref _cancelled, 1);
+            Completion.TrySetResult(McpResponse.Fail(Id, McpErrorCodes.Cancelled, reason));
+            _started.TrySetResult(false);
+            return true;
+        }
+
         /// <summary>True when the producer gave up (timeout / shutdown) before execution started.</summary>
         public bool IsCancelled => Volatile.Read(ref _cancelled) == 1;
 
@@ -60,7 +93,10 @@ namespace MCP.Core
         public void Cancel(string reason)
         {
             if (Interlocked.Exchange(ref _cancelled, 1) == 0)
+            {
                 Completion.TrySetResult(McpResponse.Fail(Id, McpErrorCodes.Cancelled, reason));
+                _started.TrySetResult(false);
+            }
         }
 
         private static JsonElement EmptyObject()

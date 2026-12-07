@@ -5,7 +5,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using MCP.Core;
 
-namespace MCP.Utilities
+namespace MCP.Core.Utilities
 {
     /// <summary>
     /// Builds element collections from a common filter vocabulary shared by get_elements,

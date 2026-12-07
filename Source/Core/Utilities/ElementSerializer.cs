@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 
-namespace MCP.Utilities
+namespace MCP.Core.Utilities
 {
     /// <summary>
     /// Turns Revit elements into plain dictionaries (JSON-ready, no Revit types, request units).

@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using MCP.ViewModels;
 
-namespace MCP.Views
+namespace MCP.UI
 {
     /// <summary>
     /// View for <see cref="McpConsoleViewModel"/>. Code-behind is limited to window chrome, which is a

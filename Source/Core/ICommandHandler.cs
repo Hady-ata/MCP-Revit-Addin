@@ -51,6 +51,15 @@ namespace MCP.Core
 
         TransactionMode TransactionMode { get; }
 
+        /// <summary>
+        /// JSON Schema of the arguments, published as the tool's <c>inputSchema</c>. Build it with
+        /// <see cref="ToolSchema"/>.
+        /// </summary>
+        object InputSchema { get; }
+
+        /// <summary>True when the tool can delete or overwrite model content (the <c>destructiveHint</c> annotation).</summary>
+        bool Destructive { get; }
+
         /// <summary>Runs the command. Return value is serialised to JSON as the response "result".</summary>
         object Execute(CommandContext context);
     }

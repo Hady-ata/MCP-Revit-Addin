@@ -2,7 +2,7 @@ using System;
 using Autodesk.Revit.UI;
 using MCP.Core;
 using MCP.Services;
-using MCP.Transport;
+using MCP.Core.Server;
 
 namespace MCP
 {
@@ -48,12 +48,14 @@ namespace MCP
         private McpHost(UIControlledApplication application)
         {
             Settings = McpSettings.Load();
+            Core.Scripting.SharedLibrary.ConfiguredFolder = () => Settings.SharedLibraryPath;
+            SessionState.Attach(application);
 
             Registry = new CommandRegistry();
             var count = Registry.DiscoverFrom(typeof(McpHost).Assembly);
             Logger.Info($"Registered {count} MCP commands.");
 
-            Dispatcher = new CommandDispatcher(Registry, () => Settings.DefaultUnits);
+            Dispatcher = new CommandDispatcher(Registry, () => Settings.DefaultUnits, () => Settings.PreviewChanges);
             Queue = new RequestQueue(() => Settings.MaxQueueLength);
             RequestLog = new RequestLogService();
 

@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace MCP.Llm
+namespace MCP.Services.Llm
 {
     public enum ChatEventKind
     {

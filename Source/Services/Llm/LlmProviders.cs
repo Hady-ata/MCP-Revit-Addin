@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace MCP.Llm
+namespace MCP.Services.Llm
 {
     /// <summary>One entry of the LLM combo box.</summary>
     public sealed class LlmProviderInfo

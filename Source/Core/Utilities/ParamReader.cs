@@ -4,10 +4,10 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
 
-namespace MCP.Utilities
+namespace MCP.Core.Utilities
 {
     /// <summary>
     /// Typed, validating accessor over a request's JSON "params" object.

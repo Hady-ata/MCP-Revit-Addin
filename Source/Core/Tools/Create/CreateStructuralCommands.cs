@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Create
+namespace MCP.Core.Tools.Create
 {
     /// <summary>
     /// create_column – architectural or structural columns at one or many points.

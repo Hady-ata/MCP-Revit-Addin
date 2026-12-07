@@ -41,13 +41,15 @@ namespace MCP.Core
         {
             var processed = 0;
             var limit = _maxPerCycle();
+            SessionState.Update(app);
 
             while (processed < limit && _queue.TryDequeue(out var request))
             {
                 processed++;
-                if (request.IsCancelled) continue; // producer already gave up (timeout)
+                if (request.IsCancelled || !request.MarkStarted()) continue; // producer already gave up
 
                 McpResponse response;
+                SessionState.Executing = true;
                 try
                 {
                     response = _dispatcher.Dispatch(app, request);
@@ -56,10 +58,16 @@ namespace MCP.Core
                 {
                     response = CommandDispatcher.ToErrorResponse(request.Id, request.Method, ex);
                 }
+                finally
+                {
+                    SessionState.Executing = false;
+                }
 
                 request.Completion.TrySetResult(response);
                 SafeLog(request, response);
             }
+
+            if (processed > 0) SessionState.Update(app);
 
             // More work than one cycle allows → ask Revit to call us again on the next idle.
             if (_queue.PendingCount > 0) _queue.RaiseAgain();

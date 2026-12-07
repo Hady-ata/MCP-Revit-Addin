@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Create
+namespace MCP.Core.Tools.Create
 {
     /// <summary>
     /// create_direct_shape – the catch-all for geometry no native element covers: a solid

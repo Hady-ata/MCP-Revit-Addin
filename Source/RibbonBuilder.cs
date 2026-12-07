@@ -1,39 +1,41 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Autodesk.Revit.UI;
 using MCP.Core;
-using MCP.Ribbon.Commands;
+using MCP.Commands;
 
-namespace MCP.Ribbon
+namespace MCP
 {
     /// <summary>
-    /// Creates the "MCP" ribbon tab. Buttons are thin <see cref="IExternalCommand"/>s that only open
+    /// Adds the "AI" panel to the shared ATA "BIM Tools" ribbon tab. Buttons are thin <see cref="IExternalCommand"/>s that only open
     /// the console window or toggle the endpoint – all real work is done by the core.
     /// Icons are drawn at runtime in the company palette, so no image resources are needed.
     /// </summary>
     internal static class RibbonBuilder
     {
-        private const string TabName = "MCP";
-        private const string PanelName = "Model Context Protocol";
+        private const string TabName = "BIM Tools";
+        private const string PanelName = "AI";
 
         public static void Build(UIControlledApplication app)
         {
             try
             {
                 try { app.CreateRibbonTab(TabName); }
-                catch (Autodesk.Revit.Exceptions.ArgumentException) { /* tab already exists */ }
+                catch (Autodesk.Revit.Exceptions.ArgumentException) { /* another ATA add-in already made the tab: reuse it */ }
 
-                var panel = app.CreateRibbonPanel(TabName, PanelName);
+                var panel = app.GetRibbonPanels(TabName).FirstOrDefault(p => p.Name == PanelName)
+                            ?? app.CreateRibbonPanel(TabName, PanelName);
                 var assemblyPath = Assembly.GetExecutingAssembly().Location;
 
-                AddButton(panel, "MCP_Console", "Console", typeof(ShowConsoleCommand), assemblyPath,
+                AddButton(panel, "MCP_Console", "MCP\nConsole", typeof(ShowConsoleCommand), assemblyPath,
                     "Open the MCP console: endpoint status, request log, command catalog and a test runner.", "C");
 
-                AddButton(panel, "MCP_Toggle", "Start / Stop", typeof(ToggleServerCommand), assemblyPath,
+                AddButton(panel, "MCP_Toggle", "MCP\nStart / Stop", typeof(ToggleServerCommand), assemblyPath,
                     "Start or stop the local MCP endpoint (http://localhost:PORT/mcp/).", "⏻");
             }
             catch (Exception ex)

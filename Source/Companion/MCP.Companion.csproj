@@ -27,6 +27,8 @@
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
     <Configurations>Debug;Release;Debug.R22;Debug.R23;Debug.R24;Debug.R25;Debug.R26;Release.R22;Release.R23;Release.R24;Release.R25;Release.R26</Configurations>
     <Platforms>AnyCPU;x64</Platforms>
+    <!-- Built both from the solution (Platform=x64) and from MCP.csproj (platform removed): restore for both. -->
+    <RuntimeIdentifiers Condition="'$(TargetFramework)' == 'net48' Or '$(TargetFramework)' == ''">win-x86;win-x64</RuntimeIdentifiers>
     <NoWarn>$(NoWarn);NU1603;NU1701</NoWarn>
   </PropertyGroup>
 
@@ -40,6 +42,8 @@
 
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.15.0" />
+    <!-- The C# compiler for execute_code and the command library ("compile" mode). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">

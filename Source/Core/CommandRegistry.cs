@@ -34,13 +34,16 @@ namespace MCP.Core
             var types = assembly.GetTypes()
                 .Where(t => typeof(ICommandHandler).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract &&
                             t.GetConstructor(Type.EmptyTypes) != null)
-                .OrderBy(t => t.FullName);
+                // Tools first: an older command that shares a tool's name gives way to it.
+                .OrderBy(t => IsLegacyNamespace(t.Namespace)).ThenBy(t => t.FullName);
 
             foreach (var type in types)
             {
                 try
                 {
-                    Register((ICommandHandler)Activator.CreateInstance(type));
+                    var handler = (ICommandHandler)Activator.CreateInstance(type);
+                    if (IsLegacyNamespace(type.Namespace) && TryGet(handler.Name, out _)) continue;
+                    Register(handler);
                     count++;
                 }
                 catch (Exception ex)
@@ -51,6 +54,22 @@ namespace MCP.Core
             }
             return count;
         }
+
+        /// <summary>
+        /// The first generation of commands (get_elements, create_wall, batch, ...). They are no longer
+        /// MCP tools: the tool surface follows docs/reference. They stay registered so the console's Run
+        /// tab can still call them until they move into the command library.
+        /// </summary>
+        public static bool IsLegacy(ICommandHandler handler) => handler != null && IsLegacyNamespace(handler.GetType().Namespace);
+
+        private static readonly string[] LegacyNamespaces =
+        {
+            "MCP.Core.Tools.Query", "MCP.Core.Tools.Create", "MCP.Core.Tools.Modify", "MCP.Core.Tools.Parameters",
+            "MCP.Core.Tools.Views", "MCP.Core.Tools.Batch", "MCP.Core.Tools.Export"
+        };
+
+        private static bool IsLegacyNamespace(string ns) =>
+            ns != null && LegacyNamespaces.Any(l => ns == l || ns.StartsWith(l + ".", StringComparison.Ordinal));
 
         public bool TryGet(string name, out ICommandHandler handler)
         {

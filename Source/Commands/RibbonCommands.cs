@@ -4,11 +4,12 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using MCP.Core;
-using MCP.Llm;
+using MCP.Services;
+using MCP.Services.Llm;
 using MCP.ViewModels;
-using MCP.Views;
+using MCP.UI;
 
-namespace MCP.Ribbon.Commands
+namespace MCP.Commands
 {
     /// <summary>
     /// Opens (or re-activates) the modeless MCP console. The window is the View, its DataContext is
@@ -34,7 +35,7 @@ namespace MCP.Ribbon.Commands
 
                 var host = McpHost.Current;
                 McpConsoleWindow window = null;
-                var prompt = new WpfUserPrompt(() => window);
+                var prompt = new WpfDialogService(() => window);
                 var assistant = new AssistantViewModel(host.Server, host.Secrets, host.ClaudeSetup, host.Settings, prompt,
                     () => new ClaudeCompanionAssistant(
                         host.ClaudeSetup.CompanionPath,
@@ -42,7 +43,7 @@ namespace MCP.Ribbon.Commands
                         () => host.Server.Endpoint,
                         () => host.Settings.ClaudeModel,
                         () => host.Settings.AuthToken));
-                var viewModel = new McpConsoleViewModel(host.Server, host.RequestLog, host.Catalog, assistant);
+                var viewModel = new McpConsoleViewModel(host.Server, host.RequestLog, host.Catalog, assistant, host.Settings);
                 window = new McpConsoleWindow(viewModel);
                 _window = window;
 

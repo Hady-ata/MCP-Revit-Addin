@@ -1,4 +1,4 @@
-namespace MCP.Transport
+namespace MCP.Core.Server
 {
     /// <summary>
     /// A producer of requests (HTTP, named pipe, WebSocket, stdio bridge...). Implementations run on

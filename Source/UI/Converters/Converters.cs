@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 
-namespace MCP.Views.Converters
+namespace MCP.UI.Converters
 {
     /// <summary>
     /// true → Primary (#233744), false → Neutral (#A7A9AB). Used for the running indicator and

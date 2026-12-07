@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Export
+namespace MCP.Core.Tools.Export
 {
     /// <summary>
     /// export_view_image – captures views/sheets to PNG/JPG/BMP/TIFF via Document.ExportImage.

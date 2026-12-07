@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
-using MCP.Compat;
+using MCP.Core.Compat;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Create
+namespace MCP.Core.Tools.Create
 {
     /// <summary>
     /// create_floor – floor (or structural slab) from a closed boundary, with optional holes.

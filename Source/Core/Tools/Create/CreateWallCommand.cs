@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using MCP.Core;
-using MCP.Utilities;
+using MCP.Core.Utilities;
 
-namespace MCP.Commands.Create
+namespace MCP.Core.Tools.Create
 {
     /// <summary>Default dimensions used when a client omits them (internal feet).</summary>
     internal static class Defaults

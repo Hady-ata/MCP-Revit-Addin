@@ -1,7 +1,7 @@
 using System;
 using System.Windows.Threading;
 
-namespace MCP.Mvvm
+namespace MCP.UI
 {
     /// <summary>
     /// Marshals callbacks onto the UI thread that created the ViewModel. Core services raise events
