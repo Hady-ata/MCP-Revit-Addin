@@ -65,9 +65,6 @@ namespace MCP.ViewModels
 
             ChatItems = new ObservableCollection<ChatItemViewModel>();
 
-            CopyClaudeCodeCommand = Command(() => CopyToClipboard(ClaudeCodeCommand, "Claude Code command copied."));
-            CopyDesktopConfigCommand = Command(() => CopyToClipboard(ClaudeDesktopSnippet, "Claude Desktop configuration copied."));
-            AddToClaudeDesktopCommand = Command(AddToClaudeDesktop);
             SaveApiKeyCommand = Command(SaveApiKey, () => !string.IsNullOrWhiteSpace(ApiKeyInput));
             ChangeApiKeyCommand = Command(() => IsEditingKey = true);
             ClearApiKeyCommand = Command(ClearApiKey, () => HasApiKey);
@@ -76,6 +73,7 @@ namespace MCP.ViewModels
             NewChatCommand = Command(NewChat, () => !IsChatBusy);
 
             _server.StatusChanged += OnServerStatusChanged;
+            _setup.StatusChanged += OnSetupStatusChanged;
             RefreshConnection();
         }
 
@@ -144,39 +142,8 @@ namespace MCP.ViewModels
 
         public string ConnectionText { get => _connectionText; private set => SetProperty(ref _connectionText, value); }
 
-        public string ClaudeCodeCommand => _setup.ClaudeCodeCommand;
-
-        public string ClaudeDesktopSnippet => _setup.ClaudeDesktopSnippet;
-
-        public ICommand CopyClaudeCodeCommand { get; }
-        public ICommand CopyDesktopConfigCommand { get; }
-        public ICommand AddToClaudeDesktopCommand { get; }
-
-        private void AddToClaudeDesktop()
-        {
-            var paths = _setup.ClaudeDesktopConfigPaths;
-            if (!_prompt.Confirm("Add to Claude Desktop",
-                    "This adds a \"revit\" MCP server to Claude Desktop's configuration:\n\n" +
-                    string.Join("\n", paths.Take(3)) +
-                    "\n\nA backup (.bak) of the existing file is kept. Continue?"))
-                return;
-
-            try
-            {
-                var written = _setup.AddToClaudeDesktop();
-                _prompt.Info("Add to Claude Desktop",
-                    "Claude Desktop is configured.\n\n" +
-                    "1. Quit Claude Desktop completely (also from the system tray) and start it again.\n" +
-                    "2. Keep Revit open with the MCP endpoint running.\n" +
-                    "3. In a Claude chat, the Revit tools appear under the tools (hammer / connectors) menu.\n\n" +
-                    "Updated: " + string.Join(", ", written));
-            }
-            catch (Exception ex)
-            {
-                Logger.Error("Claude Desktop configuration failed.", ex);
-                _prompt.Error("Add to Claude Desktop", ex.Message);
-            }
-        }
+        /// <summary>How the automatic registration with Claude Desktop and Claude Code went, one line each.</summary>
+        public string SetupText => _setup.Status;
 
         private void RefreshConnection()
         {
@@ -185,8 +152,6 @@ namespace MCP.ViewModels
             ConnectionText = client == null
                 ? $"Endpoint: {endpoint}  ·  No MCP client has connected yet."
                 : $"Endpoint: {endpoint}  ·  Last client: {client.DisplayName} ({Ago(client.LastSeenUtc)})";
-            OnPropertyChanged(nameof(ClaudeCodeCommand));
-            OnPropertyChanged(nameof(ClaudeDesktopSnippet));
         }
 
         private static string Ago(DateTime utc)
@@ -383,26 +348,15 @@ namespace MCP.ViewModels
 
         // ───────────────────────────── helpers ─────────────────────────────
 
-        private void CopyToClipboard(string text, string status)
-        {
-            try
-            {
-                System.Windows.Clipboard.SetText(text ?? string.Empty);
-                ChatStatus = status;
-                _prompt.Info("MCP", status);
-            }
-            catch (Exception ex)
-            {
-                _prompt.Error("MCP", "Could not copy to the clipboard: " + ex.Message);
-            }
-        }
-
         private void OnServerStatusChanged(object sender, EventArgs e) => _ui.Post(RefreshConnection);
+
+        private void OnSetupStatusChanged(object sender, EventArgs e) => _ui.Post(() => OnPropertyChanged(nameof(SetupText)));
 
         public void Dispose()
         {
             ReleaseCommands();
             _server.StatusChanged -= OnServerStatusChanged;
+            _setup.StatusChanged -= OnSetupStatusChanged;
             RestartAssistant();
         }
     }

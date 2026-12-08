@@ -69,7 +69,7 @@ namespace MCP
             Server = new McpServerService(_http, Queue, Clients);
             Catalog = new CommandCatalogService(Registry);
             Secrets = new SecretStore();
-            ClaudeSetup = new ClaudeSetupService(() => Server.Endpoint);
+            ClaudeSetup = new ClaudeSetupService(() => Settings.AuthToken);
         }
 
         internal static McpHost Initialise(UIControlledApplication application)
@@ -77,6 +77,14 @@ namespace MCP
             if (_current != null) return _current;
             _current = new McpHost(application);
             if (_current.Settings.AutoStart) _current.Server.Start();
+
+            // Claude setup is part of starting the add-in. It only touches files and Claude's own
+            // command line (no Revit API), so it runs beside start-up and never delays Revit.
+            if (_current.Settings.RegisterWithClaude)
+            {
+                var setup = _current.ClaudeSetup;
+                System.Threading.Tasks.Task.Run(() => setup.EnsureRegistered());
+            }
             return _current;
         }
 

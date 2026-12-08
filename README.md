@@ -56,20 +56,20 @@ Open a model. On the **BIM Tools** tab, panel **AI**:
 | **Claude Code** | The same, from Claude Code. | Claude Code. |
 | **Type in Revit** | You chat in the console's **Assistant** tab; the add-in runs Claude with the same tools. | An Anthropic API key. |
 
-**Claude Desktop.** In the Assistant tab click **Add to Claude Desktop**. This adds a `revit` server
-to `%AppData%\Claude\claude_desktop_config.json` (the old file is kept as `.bak`). Quit Claude Desktop
-completely, including from the system tray, and start it again. To set it up by hand:
+**Claude Desktop and Claude Code** need no setup. Each time Revit starts, the add-in checks both
+apps and registers its bridge (`Companion\MCP.Companion.exe bridge`) where it is missing or out of
+date. The Assistant tab shows the result, one line per app.
 
-```json
-{ "mcpServers": { "revit": { "command": "<add-in folder>\\Companion\\MCP.Companion.exe",
-                             "args": ["bridge"] } } }
-```
+- **Claude Desktop:** a `revit` server in `claude_desktop_config.json` (the old file is kept as
+  `.bak`). The first time, quit Claude Desktop completely, including from the system tray, and start
+  it again.
+- **Claude Code:** a user-level `revit` server, added with Claude Code's own `claude mcp add`. If
+  `revit` already belongs to another product there, the add-in leaves it alone and registers as
+  `revit-mcp-addin`. New Claude Code sessions pick it up.
 
-**Claude Code.**
-
-```bash
-claude mcp add --transport http revit http://localhost:48884/mcp/
-```
+The bridge finds the running Revit sessions by itself, so the entries stay valid when a session ends
+up on another port. An entry made by the add-in for another Revit year is kept as long as its bridge
+is not older. Set `registerWithClaude` to `false` in the settings to manage the entries yourself.
 
 **Type in Revit.** Paste an Anthropic API key and click **Save key**. The key is encrypted with
 Windows DPAPI for the current Windows user and stored in `%AppData%\MCP\settings.json`; without one
@@ -204,6 +204,7 @@ left out on purpose:
   "previewChanges": false,
   "defaultUnits": "mm",
   "authToken": null,
+  "registerWithClaude": true,
   "sharedLibraryPath": null,
   "maxQueueLength": 500,
   "maxRequestsPerCycle": 25,
@@ -247,7 +248,7 @@ Without `-p:DeployToRevit=false` a build copies its output to
 `%AppData%\Autodesk\Revit\Addins\<year>\MCP\` and `MCP.addin` beside it, so restarting Revit (or F5)
 loads it. The copy fails while Revit has `MCP.dll` loaded: close Revit first. To install on another
 computer, copy the `MCP` folder (with its `Companion` sub-folder) and `MCP.addin` into that year's
-`Addins` folder, then click **Add to Claude Desktop** there.
+`Addins` folder. Claude is registered there the first time Revit starts with the add-in.
 
 To support a new Revit year, add its configurations and one `RevitVersion` property group in
 `Source/MCP.csproj`, then adjust `Core/Compat/RevitCompat.cs` if the API changed.

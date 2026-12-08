@@ -576,35 +576,17 @@
                 <TabItem Header="Assistant" DataContext="{Binding Assistant}">
                     <Grid Margin="0,4,0,8">
 
-                        <!-- ── Claude through MCP (Claude Desktop / Claude Code) ── -->
+                        <!-- ── Claude through MCP (Claude Desktop / Claude Code): status only, setup is automatic ── -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto"
                                       Visibility="{Binding ShowMcpPanel, Converter={StaticResource BoolToVis}}">
                             <StackPanel Margin="4,0,12,0">
-                                <TextBlock Style="{StaticResource SectionHeading}" Margin="0,8,0,4" Text="Connect Claude to Revit through MCP" />
-                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource GrayBrush}" Text="{Binding ConnectionText}" />
-                                <TextBlock TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Text="Keep Revit open with the endpoint running. Claude then sees every MCP command as a tool and can model directly in the open project; each change is one undo step (Ctrl+Z)." />
-
-                                <TextBlock Style="{StaticResource SectionHeading}" Text="Claude Desktop" />
+                                <TextBlock Style="{StaticResource SectionHeading}" Margin="0,8,0,4" Text="Claude is connected by the add-in" />
                                 <TextBlock TextWrapping="Wrap"
-                                           Text="1. Click Add to Claude Desktop.   2. Quit Claude Desktop completely (also from the system tray) and start it again.   3. Ask Claude to model something – the Revit tools appear in the tools menu of the chat." />
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,6">
-                                    <Button Content="Add to Claude Desktop" Style="{StaticResource ActionButton}" Command="{Binding AddToClaudeDesktopCommand}"
-                                            ToolTip="Adds a &quot;revit&quot; server to claude_desktop_config.json (a .bak backup is kept)." />
-                                    <Button Content="Copy config JSON" Style="{StaticResource SecondaryButton}" Command="{Binding CopyDesktopConfigCommand}"
-                                            ToolTip="Copies the JSON below, to paste into claude_desktop_config.json yourself." />
-                                </StackPanel>
-                                <TextBox Style="{StaticResource CodeTextBox}" IsReadOnly="True" MaxHeight="150" Text="{Binding ClaudeDesktopSnippet, Mode=OneWay}" />
-
-                                <TextBlock Style="{StaticResource SectionHeading}" Text="Claude Code" />
-                                <TextBlock TextWrapping="Wrap" Text="Run this once in a terminal, then use /mcp in Claude Code to check that &quot;revit&quot; is connected." />
-                                <DockPanel Margin="0,8,0,0">
-                                    <Button DockPanel.Dock="Right" Content="Copy" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
-                                            Command="{Binding CopyClaudeCodeCommand}"
-                                            ToolTip="Copies the command to the clipboard." />
-                                    <TextBox Style="{StaticResource InputTextBox}" FontFamily="Consolas" IsReadOnly="True"
-                                             Text="{Binding ClaudeCodeCommand, Mode=OneWay}" VerticalContentAlignment="Center" />
-                                </DockPanel>
+                                           Text="Each time Revit starts, the add-in registers itself with Claude Desktop and Claude Code, so there is nothing to set up here. Keep Revit open with the endpoint running and ask Claude to inspect or model in the open project; each change is one undo step (Ctrl+Z)." />
+                                <TextBlock Style="{StaticResource SectionHeading}" Text="Setup" />
+                                <TextBlock TextWrapping="Wrap" Text="{Binding SetupText}" />
+                                <TextBlock Style="{StaticResource SectionHeading}" Text="Connection" />
+                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource GrayBrush}" Text="{Binding ConnectionText}" />
                             </StackPanel>
                         </ScrollViewer>
 

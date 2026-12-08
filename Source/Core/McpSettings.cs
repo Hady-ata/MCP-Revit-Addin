@@ -45,6 +45,12 @@ namespace MCP.Core
         public string AuthToken { get; set; }
 
         /// <summary>
+        /// Register the bridge with Claude Desktop and Claude Code each time the add-in starts, when
+        /// it is missing or out of date there. Switch off to manage those entries yourself.
+        /// </summary>
+        public bool RegisterWithClaude { get; set; } = true;
+
+        /// <summary>
         /// Folder of the shared library (search_online_library and its companions). Point every user at
         /// the same network folder to share one library. Empty: %ProgramData%\MCP\SharedLibrary on this
         /// computer. The MCP_SHARED_LIBRARY environment variable wins over this.
