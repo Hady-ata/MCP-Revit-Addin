@@ -305,7 +305,7 @@ namespace MCP.Core.Tools.Views
 
     /// <summary>
     /// override_graphics – per-element colour / transparency / halftone overrides in a view (or reset).
-    /// Example: {"elementIds":[1,2],"color":"#233744","transparency":30}
+    /// Example: {"elementIds":[1,2],"color":"#14213D","transparency":30}
     /// </summary>
     public sealed class OverrideGraphicsCommand : ModelCommandBase
     {
@@ -314,7 +314,7 @@ namespace MCP.Core.Tools.Views
         public override string Description =>
             "Override element graphics in a view (viewId|viewName, default active). Params: elementIds, color (#RRGGBB: lines + solid surface fill), " +
             "transparency (0-100), halftone (bool), reset (bool, clears overrides).";
-        public override string ExampleParams => "{\"elementIds\":[123456],\"color\":\"#233744\",\"transparency\":30}";
+        public override string ExampleParams => "{\"elementIds\":[123456],\"color\":\"#14213D\",\"transparency\":30}";
 
         public override object Execute(CommandContext ctx)
         {

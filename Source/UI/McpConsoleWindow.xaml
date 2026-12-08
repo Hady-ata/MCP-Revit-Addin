@@ -3,7 +3,7 @@
   code-behind only handles window chrome (drag, minimise, close request).
   House layout: navy header with logo and chrome buttons, navy band with instructions, status and
   options, white card, light footer with buttons left and status right, busy overlay.
-  Resources/ATAResourceDictionary.xaml is the shared ATA copy and is not edited here; the brushes,
+  Resources/ThemeResourceDictionary.xaml holds the shared palette and base styles; the brushes,
   converters and styles this window needs are declared in Window.Resources below.
 -->
 <Window x:Class="MCP.UI.McpConsoleWindow"
@@ -28,10 +28,10 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/MCP;component/Resources/ATAResourceDictionary.xaml" />
+                <ResourceDictionary Source="pack://application:,,,/MCP;component/Resources/ThemeResourceDictionary.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <!-- Palette -->
-            <SolidColorBrush x:Key="DarkBrush"      Color="#2B3744"/>
+            <SolidColorBrush x:Key="DarkBrush"      Color="#14213D"/>
             <SolidColorBrush x:Key="LightBrush"     Color="#C5CFD6"/>
             <SolidColorBrush x:Key="GrayBrush"      Color="#A7A9AB"/>
             <SolidColorBrush x:Key="LightGrayBrush" Color="#D1D3D4"/>
@@ -42,13 +42,13 @@
             <SolidColorBrush x:Key="AltRowBrush"        Color="#EDF1F4"/>
             <SolidColorBrush x:Key="HeaderDividerBrush" Color="#3E4F63"/>
 
-            <!-- ATAResourceDictionary.xaml sets an implicit TextBlock style with a light foreground
+            <!-- ThemeResourceDictionary.xaml sets an implicit TextBlock style with a light foreground
                  for dark panels; a direct entry wins over a merged one, so text on the card stays dark. -->
             <Style TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{StaticResource DarkBrush}"/>
             </Style>
 
-            <BitmapImage UriSource="pack://application:,,,/MCP;component/Resources/ATALogoFull.png" x:Key="ATALogoFull"/>
+            <BitmapImage UriSource="pack://application:,,,/MCP;component/Resources/HadyLogo.png" x:Key="HadyLogo"/>
 
             <!-- Converters -->
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -512,8 +512,8 @@
                 MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <DockPanel VerticalAlignment="Center" LastChildFill="True">
 
-                <!--  ATA wordmark  -->
-                <Image DockPanel.Dock="Left" Source="{StaticResource ATALogoFull}"
+                <!--  Logo  -->
+                <Image DockPanel.Dock="Left" Source="{StaticResource HadyLogo}"
                        Width="116" Height="40" Margin="15,5,0,5" />
 
                 <!--  Chrome buttons  -->
@@ -523,7 +523,7 @@
                         Click="Minimise_Click" Margin="2,0" ToolTip="Minimise" />
 
                 <!--  Title  -->
-                <TextBlock Text="ATA MCP for Revit"
+                <TextBlock Text="MCP for Revit"
                            FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource LightBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0" />
             </DockPanel>
@@ -811,7 +811,7 @@
         </Border>
 
         <!-- ══ Busy overlay: covers everything below the header while Revit processes a Run request ══ -->
-        <Border Grid.Row="1" Grid.RowSpan="3" Background="#E62B3744"
+        <Border Grid.Row="1" Grid.RowSpan="3" Background="#E614213D"
                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
                 <TextBlock Text="Waiting for Revit…" FontSize="17" FontWeight="Bold"

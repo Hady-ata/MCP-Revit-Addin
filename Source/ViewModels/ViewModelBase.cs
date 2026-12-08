@@ -9,7 +9,7 @@ using MCP.Core;
 namespace MCP.ViewModels
 {
     /// <summary>
-    /// Base for view-models that own commands (CommunityToolkit.Mvvm, as in the other ATA add-ins).
+    /// Base for view-models that own commands (CommunityToolkit.Mvvm).
     ///
     /// Toolkit commands do not listen to WPF's <see cref="CommandManager.RequerySuggested"/>, so a
     /// button bound to one would keep its enabled state until told otherwise. Commands made with

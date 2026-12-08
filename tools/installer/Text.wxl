@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wizard's own words, in place of the stock WiX ones. -->
+<WixLocalization Culture="en-us" Codepage="1252" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="WelcomeDlgTitle">{\WixUI_Font_Bigger}Welcome to MCP for Revit</String>
+  <String Id="WelcomeDlgDescription">MCP for Revit lets an AI assistant such as Claude work in the Revit model you have open, with every change under your control.
+
+This installs it for you only, for Revit 2022 to 2026. No administrator rights are needed.
+
+Please close Revit before you continue, then click Next.</String>
+  <String Id="VerifyReadyDlgInstallTitle">{\WixUI_Font_Title}Ready to install</String>
+  <String Id="VerifyReadyDlgInstallText">Click Install to add MCP for Revit to your Revit. It takes less than a minute and changes nothing in your projects.</String>
+  <String Id="ExitDialogTitle">{\WixUI_Font_Bigger}MCP for Revit is installed</String>
+  <String Id="ExitDialogDescription">Start Revit and open the BIM Tools tab: the AI panel has the MCP Console and MCP Start / Stop buttons.
+
+Claude Desktop and Claude Code are connected the first time Revit starts. Restart Claude Desktop once after that.
+
+Press F1 on either button for help. Click Finish to close.</String>
+</WixLocalization>

@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace MCP.UI.Converters
 {
     /// <summary>
-    /// true → Primary (#233744), false → Neutral (#A7A9AB). Used for the running indicator and
+    /// true → Primary (#14213D), false → Neutral (#A7A9AB). Used for the running indicator and
     /// success/failure markers; colours come from the window's merged company palette.
     /// </summary>
     public sealed class BoolToBrushConverter : IValueConverter

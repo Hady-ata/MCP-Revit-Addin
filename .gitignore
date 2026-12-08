@@ -11,3 +11,6 @@ TestResults/
 # AI Samurai reference capture: another vendor's text, local working reference only
 docs/reference/tools.json
 docs/reference/samples/
+
+# Store bundle, built by tools/make_bundle.py
+dist/

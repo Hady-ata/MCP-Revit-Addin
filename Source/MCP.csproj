@@ -135,14 +135,21 @@
   <ItemGroup>
     <!--
       UI images used through pack URIs (UI/McpConsoleWindow.xaml). Only the files the UI
-      references are compiled in; other images in Resources/ (e.g. ATACover.png) stay out of the DLL.
+      references are compiled in; other files in Resources/ stay out of the DLL.
     -->
     <EmbeddedResource Include="Core\Sandbox\viewer.html" LogicalName="MCP.Sandbox.viewer.html" />
-    <Resource Include="Resources\ATALogoFull.png" />
+    <Resource Include="Resources\HadyLogo.png" />
+    <EmbeddedResource Include="Resources\HadyMark32.png" LogicalName="MCP.Ribbon.HadyMark32.png" />
+    <EmbeddedResource Include="Resources\HadyMark16.png" LogicalName="MCP.Ribbon.HadyMark16.png" />
+    <!-- Help page: beside the DLL for the ribbon F1 help, and copied into the store bundle. -->
+    <Content Include="Resources\help.html" Link="help.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Ribbon pictures of the Start / Stop button, read from the DLL by name (RibbonBuilder). -->
+    <EmbeddedResource Include="Resources\debug-start.png" LogicalName="MCP.Ribbon.debug-start.png" />
+    <EmbeddedResource Include="Resources\stop-sign.png" LogicalName="MCP.Ribbon.stop-sign.png" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Same MVVM library and version as the other ATA add-ins, so Revit loads one copy for all of them. -->
+    <!-- MVVM library for the console window. -->
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <!-- Text extraction for read_pdf. Pure managed code. -->
     <PackageReference Include="PdfPig" Version="0.1.16" />
@@ -200,7 +207,7 @@
     <Message Importance="high" Text="MCP: companion copied to $(TargetDir)Companion\MCP.Companion.exe" />
   </Target>
 
-  <!-- ── Deployment (ATA add-in pattern) ─────────────────────────────────────
+  <!-- ── Deployment ─────────────────────────────────────
        After every build the output folder is copied to
            %AppData%\Autodesk\Revit\Addins\<year>\MCP\
        and ..\MCP.addin (which points at MCP\MCP.dll, relative to the Addins folder) is copied

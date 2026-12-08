@@ -6,8 +6,8 @@
   -->
   <PropertyGroup>
     <Product>MCP for Revit</Product>
-    <Company>ATA</Company>
-    <Copyright>Copyright © ATA</Copyright>
+    <Company>Hady</Company>
+    <Copyright>Copyright © Hady</Copyright>
     <Version>1.0.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>

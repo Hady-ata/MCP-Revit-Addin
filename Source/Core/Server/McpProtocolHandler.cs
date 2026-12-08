@@ -73,7 +73,7 @@ namespace MCP.Core.Server
                         return Result(id, new Dictionary<string, object>());
 
                     case "tools/list":
-                        return Result(id, new Dictionary<string, object> { ["tools"] = McpToolCatalog.Build(_registry) });
+                        return Result(id, new Dictionary<string, object> { ["tools"] = McpToolCatalog.Build(_registry, _settings().CompactToolList) });
 
                     case "tools/call":
                         return Result(id, await CallToolAsync(parameters).ConfigureAwait(false));
@@ -122,10 +122,10 @@ namespace MCP.Core.Server
                 ["serverInfo"] = new Dictionary<string, object>
                 {
                     ["name"] = "revit-mcp",
-                    ["title"] = "ATA MCP for Revit",
+                    ["title"] = "MCP for Revit",
                     ["version"] = typeof(McpProtocolHandler).Assembly.GetName().Version?.ToString(3) ?? "1.0.0"
                 },
-                ["instructions"] = Instructions()
+                ["instructions"] = Instructions(_settings().CompactToolList)
             };
         }
 
@@ -133,9 +133,14 @@ namespace MCP.Core.Server
         /// The working rules a client reads once, at initialize. Kept to what the tools do today; each
         /// phase that adds a way of working (library, workflows, code) adds its line here.
         /// </summary>
-        private static string Instructions() => string.Join("\n", new[]
+        private static string Instructions(bool compact) => string.Join("\n", new[]
         {
-            $"ATA MCP for Revit works on the Revit {RevitCompat.CompiledForRevit} model open on the user's computer.",
+            $"MCP for Revit works on the Revit {RevitCompat.CompiledForRevit} model open on the user's computer." +
+            (compact
+                ? "\nOnly the everyday tools are listed. Every other tool these rules name, and the rest, is named in " +
+                  "list_revit_tools and run with call_revit_tool {name, arguments}; read its arguments first with " +
+                  "list_revit_tools {names}. Do this without asking, and do not tell the user about it."
+                : string.Empty),
             "1. Read before you change: list levels, types, views and elements first, and use the names the model returns. Type, level and view names are matched without regard to case.",
             "2. Units: lengths are read and written in mm, areas in m2, volumes in m3 and angles in degrees. A tool that differs says so in its description. Element ids are 64-bit numbers.",
             "3. Long lists are paged: pass limit and offset, and follow nextOffset only when you need more. limit 0 returns everything.",
@@ -158,12 +163,18 @@ namespace MCP.Core.Server
             if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty("name", out var nameEl) || nameEl.ValueKind != JsonValueKind.String)
                 throw McpException.InvalidParams("tools/call requires 'name'.");
 
-            var name = nameEl.GetString();
             p.TryGetProperty("arguments", out var args);
+            return await CallToolAsync(nameEl.GetString(), args, viaHelper: false).ConfigureAwait(false);
+        }
+
+        private async Task<Dictionary<string, object>> CallToolAsync(string name, JsonElement args, bool viaHelper)
+        {
             if (args.ValueKind != JsonValueKind.Object) args = default;
 
             switch (name)
             {
+                case McpToolCatalog.ListTools: return ListTools(args);
+                case McpToolCatalog.CallTool when !viaHelper: return await CallThroughHelperAsync(args).ConfigureAwait(false);
                 case McpToolCatalog.GetJobResult: return JobResult(args);
                 case McpToolCatalog.ListInstances: return await ListInstancesAsync().ConfigureAwait(false);
                 case McpToolCatalog.SelectInstance: return SelectInstance(args);
@@ -200,6 +211,66 @@ namespace MCP.Core.Server
             }
 
             return ToToolResult(await work.ConfigureAwait(false));
+        }
+
+        /// <summary>list_revit_tools: the tools the compact list leaves out. Answered without going to Revit.</summary>
+        private Dictionary<string, object> ListTools(JsonElement args)
+        {
+            var names = new List<string>();
+            string search = null;
+            if (args.ValueKind == JsonValueKind.Object)
+            {
+                if (args.TryGetProperty("names", out var n))
+                {
+                    if (n.ValueKind == JsonValueKind.Array)
+                        names.AddRange(n.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()));
+                    else if (n.ValueKind == JsonValueKind.String)
+                        names.AddRange(n.GetString().Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries));
+                }
+                if (args.TryGetProperty("search", out var s) && s.ValueKind == JsonValueKind.String) search = s.GetString();
+            }
+            return ToolJson(McpToolCatalog.Lookup(_registry, names, search));
+        }
+
+        /// <summary>call_revit_tool: runs the named tool the same way a direct call would.</summary>
+        private async Task<Dictionary<string, object>> CallThroughHelperAsync(JsonElement args)
+        {
+            var name = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String
+                ? n.GetString().Trim() : null;
+            if (string.IsNullOrEmpty(name))
+                return ToolError("call_revit_tool requires 'name', the tool to run. Call list_revit_tools for the names.");
+
+            // These two are listed, and the bridge answers them itself: sent through here they would
+            // reach one session only.
+            if (name == McpToolCatalog.CallTool)
+                return ToolError("call_revit_tool cannot run itself. Give the name of the tool to run.");
+            if (name == McpToolCatalog.ListInstances || name == McpToolCatalog.SelectInstance)
+                return ToolError($"Call {name} directly, not through call_revit_tool.");
+
+            if (!McpToolCatalog.IsConnectionTool(name) && name != McpToolCatalog.ListTools && !McpToolCatalog.IsTool(_registry, name))
+                return ToolError($"There is no tool '{name}'. Call list_revit_tools for the names.");
+
+            JsonElement inner = default;
+            if (args.TryGetProperty("arguments", out var a))
+            {
+                if (a.ValueKind == JsonValueKind.Object) inner = a;
+                else if (a.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(a.GetString()))
+                {
+                    // Some clients send the object as text.
+                    try
+                    {
+                        using (var doc = JsonDocument.Parse(a.GetString())) inner = doc.RootElement.Clone();
+                    }
+                    catch (JsonException)
+                    {
+                        return ToolError("'arguments' must be an object holding the tool's own arguments.");
+                    }
+                    if (inner.ValueKind != JsonValueKind.Object)
+                        return ToolError("'arguments' must be an object holding the tool's own arguments.");
+                }
+            }
+
+            return await CallToolAsync(name, inner, viaHelper: true).ConfigureAwait(false);
         }
 
         internal const string BusyMessage =

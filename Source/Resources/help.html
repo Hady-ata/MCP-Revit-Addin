@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MCP for Revit - Help</title>
+<style>
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #14213D; max-width: 820px; margin: 32px auto; padding: 0 20px; line-height: 1.5; }
+  h1 { font-size: 26px; border-bottom: 3px solid #2EC4B6; padding-bottom: 8px; }
+  h2 { font-size: 18px; margin-top: 28px; color: #1F3A5F; }
+  code { background: #EEF2F6; padding: 1px 5px; border-radius: 3px; }
+  li { margin: 4px 0; }
+  .note { background: #FFF6DD; border-left: 4px solid #FFB703; padding: 10px 14px; margin: 16px 0; }
+</style>
+</head>
+<body>
+<h1>MCP for Revit</h1>
+<p>MCP for Revit lets an AI assistant work in the Revit model you have open. It runs a Model Context
+Protocol (MCP) server inside Revit, on your own computer. An assistant such as Claude Desktop or
+Claude Code connects to it, reads the model and makes the changes you ask for.</p>
+
+<h2>Where to find it</h2>
+<p>On the Revit ribbon, open the <b>BIM Tools</b> tab and find the <b>AI</b> panel. It has two buttons:</p>
+<ul>
+  <li><b>MCP Console</b> opens the console window: connection status, a log of every request, the list of tools and a place to try one.</li>
+  <li><b>MCP Start / MCP Stop</b> starts or stops the connection. A green arrow means it is stopped and a click starts it; a red sign means it is running and a click stops it.</li>
+</ul>
+
+<h2>How to use it</h2>
+<ol>
+  <li>Open Revit. The connection starts by itself and listens on <code>http://localhost:48884/mcp/</code>. A second Revit session takes the next free port.</li>
+  <li>Open your assistant. Claude Desktop and Claude Code are registered automatically the first time Revit starts with the add-in. Restart Claude Desktop once after that, including from the system tray.</li>
+  <li>Ask in plain words, for example "list the levels", "create sheets A101 to A110" or "set the Comments of the selected walls to Checked".</li>
+  <li>Watch the <b>Activity</b> tab of the console to see each request and its result.</li>
+</ol>
+
+<h2>Keeping control</h2>
+<ul>
+  <li><b>Undo.</b> Every call that changes the model is one step in Revit's Undo list.</li>
+  <li><b>Preview AI changes.</b> Tick this in the console to see each change coloured in Revit (added green, modified yellow) and choose Commit or Roll back before it is kept.</li>
+  <li><b>Code.</b> When the assistant writes its own code, Revit shows it to you and runs it only after you approve.</li>
+  <li><b>Busy.</b> If a dialog or an edit mode is open in Revit, the assistant is told Revit is busy and nothing is changed.</li>
+</ul>
+
+<h2>Settings and data</h2>
+<p>Settings are in <code>%AppData%\MCP\settings.json</code>; logs are in <code>%AppData%\MCP\logs</code>.
+The connection is local to your computer. To stop the add-in from registering itself with Claude,
+set <code>registerWithClaude</code> to <code>false</code>.</p>
+
+<div class="note">The add-in itself does not send your model anywhere. What the assistant you connect
+does with the information it reads is governed by that assistant's own terms.</div>
+
+<h2>Requirements</h2>
+<p>Revit 2022 to 2026 on Windows 64-bit, and an MCP-capable assistant.</p>
+</body>
+</html>

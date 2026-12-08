@@ -25,7 +25,7 @@ namespace MCP.Services
     /// </summary>
     public sealed class SecretStore : ISecretStore
     {
-        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ATA.MCP.Revit.ClaudeApiKey");
+        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Hady.MCP.Revit.ClaudeApiKey");
 
         private static McpSettings Settings => McpHost.Current.Settings;
 

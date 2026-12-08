@@ -6,6 +6,6 @@
     <AddInId>a67af9ef-3428-4011-8b03-e3181a27e62f</AddInId>
     <FullClassName>MCP.App</FullClassName>
     <VendorId>HADY</VendorId>
-    <VendorDescription>ATA BIM Unit - MCP server for Revit</VendorDescription>
+    <VendorDescription>Hady - MCP for Revit</VendorDescription>
   </AddIn>
 </RevitAddIns>

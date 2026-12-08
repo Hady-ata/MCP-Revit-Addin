@@ -262,7 +262,7 @@ namespace MCP.Companion
                 ["serverInfo"] = new JsonObject
                 {
                     ["name"] = "revit-mcp",
-                    ["title"] = "ATA MCP for Revit",
+                    ["title"] = "MCP for Revit",
                     ["version"] = typeof(StdioBridge).Assembly.GetName().Version?.ToString(3) ?? "1.0.0"
                 },
                 ["instructions"] =

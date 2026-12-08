@@ -22,7 +22,7 @@ the result here. Samples need Revit open with AI Samurai started and a test mode
 - [x] Tool list and server instructions
 - [x] `get_workflow_guide`, `list_workflow_nodes`, `list_saved_revit_commands` (55 built-ins: ids, names,
       descriptions, parameters; no source), `list_revit_workflows` (14 built-in examples)
-- [x] Read-only tools on a scratch project made from the ATA template (2 levels, 109 views, 15 sheets,
+- [x] Read-only tools on a scratch project made from an office template (2 levels, 109 views, 15 sheets,
       139 families, no model geometry): 35 sample files
 - [x] Error texts: Revit not reachable, Revit busy, unknown job id, per-element errors
       (`NO_LOCATION_CURVE`, `NOT_WALL`)

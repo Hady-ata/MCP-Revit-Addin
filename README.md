@@ -5,7 +5,7 @@ Protocol (MCP) server** inside Revit: Claude Desktop, Claude Code, the built-in 
 its tools over a local endpoint.
 
 The tools carry the same names, arguments and working conventions as AI Samurai
-(`mcp-server-revit`), so prompts and habits built on that server work here. The code is ATA's own,
+(`mcp-server-revit`), so prompts and habits built on that server work here. The code is its own,
 written from what AI Samurai's tools were seen to accept and return; none of its source is used.
 `docs/reference/README.md` records what was observed and how far each tool has been checked.
 
@@ -100,6 +100,12 @@ called. The assistant is told to say what it will change first.
 
 ### How calls behave
 
+- **Compact tool list.** A client is given 16 tools, not 108: the everyday ones (levels, views,
+  types, elements in view, parameters, select, capture, the command library, `execute_code`, the
+  connection tools) and two helpers. `list_revit_tools` names and describes the others;
+  `call_revit_tool` runs any of them by name with the same arguments and the same result. This
+  takes about 4,000 tokens of every conversation, where the full list takes about 26,000. Set
+  `compactToolList` to `false` in the settings to list every tool, then restart the assistant.
 - **Units.** Lengths in mm, areas in m², volumes in m³, angles in degrees, in and out. The
   structural getters and `get_element_references_in_view` answer in metres, as their descriptions say.
 - **Paging.** List tools take `limit` and `offset`; the answer has `total`, `returned`, and
@@ -205,6 +211,7 @@ left out on purpose:
   "defaultUnits": "mm",
   "authToken": null,
   "registerWithClaude": true,
+  "compactToolList": true,
   "sharedLibraryPath": null,
   "maxQueueLength": 500,
   "maxRequestsPerCycle": 25,
@@ -282,7 +289,7 @@ To support a new Revit year, add its configurations and one `RevitVersion` prope
                                         Core/Tools/*  (ICommandHandler, found at startup)
 ```
 
-The repository follows the ATA add-in layout: `MCP.addin` and this README at the root, everything
+The repository layout: `MCP.addin` and this README at the root, everything
 else under `Source/`.
 
 | Folder (under `Source/`) | Responsibility |
@@ -330,6 +337,10 @@ curl -s -X POST http://localhost:48884/mcp/ -H "Content-Type: application/json" 
 refused.
 
 ## Tools (108)
+
+With the compact tool list on (the default) a client sees 16 of these and reaches the rest through
+`list_revit_tools` and `call_revit_tool`; see "How calls behave". Every tool below can still be
+called directly by name.
 
 | Group | Tools |
 |---|---|

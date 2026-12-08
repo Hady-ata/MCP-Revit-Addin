@@ -129,7 +129,7 @@ namespace MCP.Companion
                 {
                     protocolVersion = "2025-06-18",
                     capabilities = new { },
-                    clientInfo = new { name = "ATA Revit Chat (Claude)", version = typeof(ChatAgent).Assembly.GetName().Version?.ToString(3) }
+                    clientInfo = new { name = "MCP for Revit Chat (Claude)", version = typeof(ChatAgent).Assembly.GetName().Version?.ToString(3) }
                 }).ConfigureAwait(false);
                 await _mcp.NotifyAsync("notifications/initialized").ConfigureAwait(false);
 

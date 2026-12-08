@@ -6,7 +6,8 @@ namespace MCP.Core.Server
     /// <summary>
     /// Turns the registered command handlers into MCP tool definitions (tools/list), and adds the
     /// connection tools that are answered without going to Revit's main thread.
-    /// Every MCP client sees the same list.
+    /// Every MCP client sees the same list: the compact one (everyday tools plus two helpers that
+    /// reach the rest) unless the compactToolList setting is switched off.
     /// </summary>
     public static class McpToolCatalog
     {
@@ -15,6 +16,21 @@ namespace MCP.Core.Server
         public const string SelectInstance = "select_revit_instance";
         public const string GetRevitUi = "get_revit_ui";
         public const string RevitUiAction = "revit_ui_action";
+        public const string ListTools = "list_revit_tools";
+        public const string CallTool = "call_revit_tool";
+
+        /// <summary>
+        /// The everyday tools, listed in full when the compact list is on. Every other tool is named in
+        /// list_revit_tools and run through call_revit_tool, so a client does not carry about a hundred
+        /// descriptions and schemas in every conversation.
+        /// </summary>
+        private static readonly HashSet<string> Core = new HashSet<string>
+        {
+            "get_all_levels", "get_all_views", "get_all_family_types", "get_elements_in_active_view",
+            "get_category_parameters", "set_parameters_by_element_ids", "select_elements", "capture_view",
+            "list_saved_revit_commands", "run_revit_command", "execute_code",
+            GetJobResult, ListInstances, SelectInstance
+        };
 
         /// <summary>Commands that make no sense as LLM tools.</summary>
         private static readonly HashSet<string> Hidden = new HashSet<string> { "list_commands" };
@@ -97,13 +113,95 @@ namespace MCP.Core.Server
                 readOnly: false, destructive: false)
         };
 
-        public static List<Dictionary<string, object>> Build(CommandRegistry registry) =>
-            registry.All
+        /// <summary>
+        /// The tool list a client is given. <paramref name="compact"/>: only the everyday tools in full,
+        /// plus the two helpers that reach the rest.
+        /// </summary>
+        public static List<Dictionary<string, object>> Build(CommandRegistry registry, bool compact = false)
+        {
+            var all = registry.All
                 .Where(h => !Hidden.Contains(h.Name) && !CommandRegistry.IsLegacy(h))
                 .Select(h => Tool(h.Name, Describe(h), h.InputSchema ?? ToolSchema.Open,
                     (h as CommandBase)?.ReadOnly ?? (h.TransactionMode == TransactionMode.None && !h.Destructive), h.Destructive))
                 .Concat(ConnectionTools)
                 .ToList();
+            if (!compact) return all;
+
+            var others = all.Select(NameOf).Where(n => !Core.Contains(n)).OrderBy(n => n, System.StringComparer.Ordinal).ToList();
+            if (others.Count == 0) return all;
+
+            var listed = all.Where(t => Core.Contains(NameOf(t))).ToList();
+            listed.Add(Tool(ListTools,
+                "The other tools of this server, which are not listed to keep the conversation small. With no " +
+                "arguments: every one with a one-line summary. With search: those whose name or description has " +
+                "all the words. With names: their full description and argument schema; read this before the " +
+                "first call_revit_tool of a tool. The tools are: " + string.Join(", ", others) + ".",
+                ToolSchema.Create()
+                    .Array("names", "Tools to describe in full, by name.", "string")
+                    .String("search", "Words to look for in names and descriptions, e.g. 'sheet' or 'export pdf'.")
+                    .Build(),
+                readOnly: true, destructive: false));
+            listed.Add(Tool(CallTool,
+                "Runs any tool named in list_revit_tools, exactly as if it had been called directly: same " +
+                "arguments, same result, one Undo step for a change, 'Preview AI changes' applies. Read the " +
+                "tool's arguments with list_revit_tools {names} first, unless you already have them.",
+                ToolSchema.Create()
+                    .String("name", "The tool to run, e.g. 'get_all_sheets'.", required: true)
+                    .Object("arguments", "The tool's own arguments. Omit when it takes none.")
+                    .Build(),
+                readOnly: false, destructive: false));
+            return listed;
+        }
+
+        /// <summary>
+        /// Answer of list_revit_tools: summaries of the tools that are not listed (all of them, or those
+        /// matching <paramref name="search"/>), or the full definition of the ones in <paramref name="names"/>.
+        /// </summary>
+        public static Dictionary<string, object> Lookup(CommandRegistry registry, IReadOnlyList<string> names, string search)
+        {
+            var all = Build(registry);
+
+            if (names != null && names.Count > 0)
+            {
+                var byName = all.ToDictionary(NameOf, t => t);
+                var answer = new Dictionary<string, object>
+                {
+                    ["tools"] = names.Where(byName.ContainsKey).Distinct().Select(n => byName[n]).ToList()
+                };
+                var unknown = names.Where(n => !byName.ContainsKey(n)).Distinct().ToList();
+                if (unknown.Count > 0)
+                {
+                    answer["unknown"] = unknown;
+                    answer["note"] = "Names under 'unknown' are not tools of this server. Call list_revit_tools with no arguments for the names.";
+                }
+                return answer;
+            }
+
+            var words = (search ?? string.Empty).Split(new[] { ' ', ',', ';' }, System.StringSplitOptions.RemoveEmptyEntries);
+            var found = all
+                .Where(t => !Core.Contains(NameOf(t)))
+                .Where(t => words.All(w => (NameOf(t) + " " + t["description"]).IndexOf(w, System.StringComparison.OrdinalIgnoreCase) >= 0))
+                .OrderBy(NameOf, System.StringComparer.Ordinal)
+                .Select(t => new Dictionary<string, object> { ["name"] = NameOf(t), ["summary"] = Summary((string)t["description"]) })
+                .ToList();
+            return new Dictionary<string, object>
+            {
+                ["total"] = found.Count,
+                ["tools"] = found,
+                ["note"] = "Run one with call_revit_tool {name, arguments}. For its arguments call list_revit_tools with names."
+            };
+        }
+
+        private static string NameOf(Dictionary<string, object> tool) => (string)tool["name"];
+
+        /// <summary>First sentence of a description, cut to a line.</summary>
+        private static string Summary(string description)
+        {
+            var text = (description ?? string.Empty).Trim();
+            var end = text.IndexOf(". ", System.StringComparison.Ordinal);
+            if (end > 0) text = text.Substring(0, end + 1);
+            return text.Length <= 180 ? text : text.Substring(0, 177) + "...";
+        }
 
         public static bool IsConnectionTool(string name) =>
             name == GetJobResult || name == ListInstances || name == SelectInstance || name == GetRevitUi || name == RevitUiAction;

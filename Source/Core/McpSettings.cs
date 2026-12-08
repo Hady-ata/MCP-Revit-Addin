@@ -51,6 +51,13 @@ namespace MCP.Core
         public bool RegisterWithClaude { get; set; } = true;
 
         /// <summary>
+        /// Give clients the compact tool list: the everyday tools in full, and the rest through
+        /// list_revit_tools and call_revit_tool. Switch off to list every tool, as AI Samurai does;
+        /// that costs a client about 26,000 tokens in every conversation.
+        /// </summary>
+        public bool CompactToolList { get; set; } = true;
+
+        /// <summary>
         /// Folder of the shared library (search_online_library and its companions). Point every user at
         /// the same network folder to share one library. Empty: %ProgramData%\MCP\SharedLibrary on this
         /// computer. The MCP_SHARED_LIBRARY environment variable wins over this.
